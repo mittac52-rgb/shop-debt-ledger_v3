@@ -1,4 +1,4 @@
-const CACHE = 'shop-ledger-v7';
+const CACHE = 'shop-ledger-v8';
 const FILES = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
