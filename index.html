@@ -13,6 +13,7 @@
       s.src = ["https:", "", "accounts." + "google.com", "gsi", "client"].join("/");
       s.async = true;
       s.defer = true;
+      s.onload = function(){ if (typeof autoConnectDrive === "function") autoConnectDrive(); };
       document.head.appendChild(s);
     })();
   </script>
@@ -178,10 +179,13 @@ function el(tag, attrs, kids) {
   });
   return n;
 }
+let userEmailHint = "";
+
 function loadClientId() {
   try {
     const cid = localStorage.getItem("sdl_oauth_cid");
     if (cid) state.settings.clientId = cid;
+    userEmailHint = localStorage.getItem("sdl_email_hint") || "";
   } catch (e) {}
 }
 
@@ -189,9 +193,14 @@ function saveClientId(cid) {
   state.settings.clientId = cid;
   try {
     if (cid) localStorage.setItem("sdl_oauth_cid", cid);
-    else localStorage.removeItem("sdl_oauth_cid");
+    else {
+      localStorage.removeItem("sdl_oauth_cid");
+      localStorage.removeItem("sdl_email_hint");
+      userEmailHint = "";
+    }
   } catch (e) {}
 }
+
 
 function applyTheme() {
   const r = document.documentElement, dk = state.settings.theme === "dark";
@@ -950,22 +959,55 @@ async function requestClientIdOtp() {
   }
 }
 
-function connectDrive() {
-  if (!state.settings.clientId) return alert("Enter Google OAuth Client ID first.");
-  if (!window.google || !google.accounts) return alert("Google Sign-In script still loading or blocked. Check internet and reload.");
-  google.accounts.oauth2.initTokenClient({
+let refreshTimer = null;
+
+function autoConnectDrive() {
+  if (state.settings.clientId && !driveToken && window.google && google.accounts) {
+    connectDrive(true);
+  }
+}
+
+function connectDrive(silent) {
+  const isSilent = silent === true;
+  if (!state.settings.clientId) {
+    if (!isSilent) alert("Enter Google OAuth Client ID first.");
+    return;
+  }
+  if (!window.google || !google.accounts) {
+    if (!isSilent) alert("Google Sign-In script still loading or blocked. Check internet and reload.");
+    return;
+  }
+  const cfg = {
     client_id: state.settings.clientId,
     scope: DRIVE_SCOPE,
     callback: async r => {
       if (r.access_token) {
         driveToken = r.access_token;
-        driveFolder = await getFolder();
+        if (!userEmailHint) {
+          try {
+            const prof = await (await fetch(G_HOST + "/oauth2/v2/userinfo", {
+              headers: { Authorization: "Bearer " + driveToken }
+            })).json();
+            if (prof.email) {
+              userEmailHint = prof.email;
+              localStorage.setItem("sdl_email_hint", userEmailHint);
+            }
+          } catch (e) {}
+        }
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => connectDrive(true), 50 * 60 * 1000);
+        if (!driveFolder) driveFolder = await getFolder();
         await loadDrive();
         render();
       }
     }
-  }).requestAccessToken();
+  };
+  if (userEmailHint) cfg.hint = userEmailHint;
+  google.accounts.oauth2.initTokenClient(cfg).requestAccessToken({
+    prompt: isSilent ? "" : "select_account"
+  });
 }
+
 async function getFolder() {
   const q = encodeURIComponent("name='Shop_Debt_Ledger_Data' and mimeType='application/vnd.google-apps.folder' and trashed=false");
   const d = await (await fetch(DRIVE_FILES + "?q=" + q, { headers:{ Authorization:"Bearer " + driveToken } })).json();
@@ -1141,6 +1183,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").ca
 loadClientId();
 applyTheme();
 render();
+autoConnectDrive();
 </script>
 </body>
 </html>
+
