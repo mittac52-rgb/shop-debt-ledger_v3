@@ -7,16 +7,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="./manifest.json" />
   <title>Shop Debt Ledger</title>
-  <script>
-    (function(){
-      var s = document.createElement("script");
-      s.src = ["https:", "", "accounts." + "google.com", "gsi", "client"].join("/");
-      s.async = true;
-      s.defer = true;
-      s.onload = function(){ if (typeof autoConnectDrive === "function") autoConnectDrive(); };
-      document.head.appendChild(s);
-    })();
-  </script>
   <style>
     :root { --bg:#0f172a; --card:rgba(30,41,59,.88); --bdr:rgba(148,163,184,.22); --txt:#f8fafc; --mut:#94a3b8; --acc:#3b82f6; --red:#ef4444; --grn:#10b981; --ov:.65; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -124,9 +114,9 @@ const L = {
     dark:"Dark", light:"Light", bgCol:"Background Color", bgImg:"Background Image",
     remBg:"Delete Background Image", bgDim:"Overlay Dimness", txtCol:"Text Color",
     resetCol:"Reset Colors & Wallpaper to Default", driveTitle:"Google Drive Account Storage",
-    clientId:"Google OAuth Client ID", connDrive:"Connect Google Drive",
+    clientId:"Google Apps Script Web App URL", connDrive:"Connect Google Drive",
     driveOk:"Connected to Google Drive (Shop_Debt_Ledger_Data)",
-    driveReq:"Connect Google Drive first — all names, debts & photos are saved only in your Gmail Drive.",
+    driveReq:"Paste your Google Apps Script Web App URL once — all data & photos stay in your Gmail Drive.",
     flip:"Switch Camera", snap:"Capture", voiceHint:"Tap mic beside name to speak items & auto-sum total"
   },
   te: {
@@ -150,9 +140,9 @@ const L = {
     lang:"యాప్ భాష", theme:"థీమ్ మోడ్", dark:"డార్క్", light:"లైట్", bgCol:"నేపథ్య రంగు",
     bgImg:"నేపథ్య చిత్రం", remBg:"నేపథ్య చిత్రం తొలగించు", bgDim:"చిత్రం చీకటి స్థాయి",
     txtCol:"అక్షరాల రంగు", resetCol:"డిఫాల్ట్ రంగులకు మార్చు", driveTitle:"గూగుల్ డ్రైవ్ ఖాతా స్టోరేజ్",
-    clientId:"Google OAuth Client ID", connDrive:"గూగుల్ డ్రైవ్ కనెక్ట్ చేయి",
+    clientId:"Google Apps Script Web App URL", connDrive:"గూగుల్ డ్రైవ్ కనెక్ట్ చేయి",
     driveOk:"గూగుల్ డ్రైవ్ కనెక్ట్ అయింది (Shop_Debt_Ledger_Data)",
-    driveReq:"ముందుగా గూగుల్ డ్రైవ్ కనెక్ట్ చేయండి — అన్ని వివరాలు మీ ఇమెయిల్ డ్రైవ్‌లో మాత్రమే సేవ్ అవుతాయి.",
+    driveReq:"ఒక్కసారి మీ Google Apps Script URL నమోదు చేయండి — అన్ని వివరాలు మీ గూగుల్ డ్రైవ్‌లో సేవ్ అవుతాయి.",
     flip:"కెమెరా మార్చు", snap:"ఫోటో తీయి", voiceHint:"వస్తువులు చెప్పడానికి పేరు పక్కన మైక్ నొక్కండి"
   }
 };
@@ -161,7 +151,7 @@ const state = {
   settings:{ lang:"en", theme:"dark", bgColor:"", bgImage:"", ov:0.65, textColor:"", clientId:"" },
   families:[], members:[], txs:[], rates:[], oos:[]
 };
-let driveToken = null, driveFolder = null, driveJsonId = null, stream = null, facing = "user", rec = null;
+let driveConnected = false, stream = null, facing = "user", rec = null;
 let pendingOtp = "", otpExpiry = 0, clientIdUnlocked = false;
 
 const t = k => (L[state.settings.lang] && L[state.settings.lang][k]) || L.en[k] || k;
@@ -179,29 +169,21 @@ function el(tag, attrs, kids) {
   });
   return n;
 }
-let userEmailHint = "";
 
 function loadClientId() {
   try {
-    const cid = localStorage.getItem("sdl_oauth_cid");
-    if (cid) state.settings.clientId = cid;
-    userEmailHint = localStorage.getItem("sdl_email_hint") || "";
+    const url = localStorage.getItem("sdl_gas_url");
+    if (url) state.settings.clientId = url;
   } catch (e) {}
 }
 
-function saveClientId(cid) {
-  state.settings.clientId = cid;
+function saveClientId(url) {
+  state.settings.clientId = url;
   try {
-    if (cid) localStorage.setItem("sdl_oauth_cid", cid);
-    else {
-      localStorage.removeItem("sdl_oauth_cid");
-      localStorage.removeItem("sdl_email_hint");
-      userEmailHint = "";
-    }
+    if (url) localStorage.setItem("sdl_gas_url", url);
+    else localStorage.removeItem("sdl_gas_url");
   } catch (e) {}
 }
-
-
 function applyTheme() {
   const r = document.documentElement, dk = state.settings.theme === "dark";
   r.style.setProperty("--bg", state.settings.bgColor || (dk ? "#0f172a" : "#f1f5f9"));
@@ -274,19 +256,18 @@ function render() {
 }
 
 function renderHome(m) {
-  if (!driveToken) {
-    const items = [
-      el("div", { class:"dash-sub", style:"margin-bottom:10px;color:var(--txt);" }, "☁️ " + t("driveReq"))
-    ];
-    if (!state.settings.clientId) {
-      items.push(el("input", {
-        type:"text",
-        placeholder:t("clientId"),
-        onchange:e => saveClientId(e.target.value.trim())
-      }));
-    }
-    items.push(el("button", { class:"btn", onclick:connectDrive }, "☁️ " + t("connDrive")));
-    m.appendChild(el("div", { class:"card", style:"border-color:var(--acc);" }, items));
+  if (!state.settings.clientId) {
+    const urlIn = el("input", { type:"url", placeholder:t("clientId") });
+    m.appendChild(el("div", { class:"card", style:"border-color:var(--acc);" }, [
+      el("div", { class:"dash-sub", style:"margin-bottom:10px;color:var(--txt);" }, "☁️ " + t("driveReq")),
+      urlIn,
+      el("button", { class:"btn", onclick:async () => {
+        const val = urlIn.value.trim();
+        if (!val.startsWith("https://")) return alert("Paste the full https:// Web App URL from Apps Script.");
+        saveClientId(val);
+        await connectDrive();
+      } }, "☁️ " + t("connDrive"))
+    ]));
   }
   m.appendChild(el("div", { class:"card", style:"text-align:center;padding:20px;" }, [
     el("button", { class:"btn", style:"padding:15px;font-size:1.05rem;", onclick:() => navigate("addItems", state.memId) }, "➕ " + t("addItems")),
@@ -593,34 +574,34 @@ function renderSettings(m) {
   m.appendChild(ac);
 
   const cid = state.settings.clientId;
-  const maskedId = cid ? (cid.length > 24 ? cid.slice(0, 10) + "••••••" + cid.slice(-14) : cid) : "Not set";
+  const maskedId = cid ? (cid.length > 36 ? cid.slice(0, 26) + "••••••" + cid.slice(-10) : cid) : "Not set";
   const driveItems = [
     el("label", null, t("driveTitle")),
-    el("div", { class:"dash-sub", style:"margin:6px 0 10px;" }, "Client ID: " + maskedId)
+    el("div", { class:"dash-sub", style:"margin:6px 0 10px;word-break:break-all;" }, "Web App URL: " + maskedId)
   ];
 
   if (!cid || clientIdUnlocked) {
-    const cidIn = el("input", { type:"text", placeholder:t("clientId"), value:cid });
+    const cidIn = el("input", { type:"url", placeholder:t("clientId"), value:cid });
     driveItems.push(
       cidIn,
-      el("button", { class:"btn btn-grn", style:"margin-bottom:8px;", onclick:() => {
+      el("button", { class:"btn btn-grn", style:"margin-bottom:8px;", onclick:async () => {
         const val = cidIn.value.trim();
-        if (!val) return alert("Enter a valid Client ID.");
+        if (!val.startsWith("https://")) return alert("Enter a valid https:// Web App URL.");
         saveClientId(val);
         clientIdUnlocked = false;
-        driveToken = null; driveFolder = null; driveJsonId = null;
-        render();
-        skyBanner("Client ID saved. Tap Connect Google Drive to sign in.");
-      } }, "💾 Save Client ID & Lock")
+        driveConnected = false;
+        await connectDrive();
+        skyBanner("Web App URL saved & locked.");
+      } }, "💾 Save URL & Lock")
     );
   } else {
     driveItems.push(
-      el("button", { class:"btn btn-out btn-sm", style:"margin-bottom:10px;width:100%;", onclick:requestClientIdOtp }, "🔐 Change Client ID (Send Email OTP)")
+      el("button", { class:"btn btn-out btn-sm", style:"margin-bottom:10px;width:100%;", onclick:requestClientIdOtp }, "🔐 Change Drive URL (Send Email OTP)")
     );
   }
 
   driveItems.push(
-    el("button", { class:"btn", onclick:connectDrive }, driveToken ? "✅ " + t("driveOk") : "☁️ " + t("connDrive"))
+    el("button", { class:"btn", onclick:connectDrive }, driveConnected ? "✅ " + t("driveOk") : "🔄 Sync Now")
   );
   m.appendChild(el("div", { class:"card" }, driveItems));
 }
@@ -629,14 +610,14 @@ async function setOpt(k, v, noRender) {
   state.settings[k] = v;
   applyTheme();
   if (!noRender) render();
-  if (driveToken) await saveDrive();
+  if (driveConnected) await saveDrive();
 }
 
 async function resetTheme() {
   Object.assign(state.settings, { bgColor:"", textColor:"", bgImage:"", ov:0.65 });
   applyTheme();
   render();
-  if (driveToken) await saveDrive();
+  if (driveConnected) await saveDrive();
 }
 
 async function uploadBg(e) {
@@ -882,17 +863,21 @@ function dictateToAddItems(itemsIn, amtIn, nameIn, btn) {
   rec.onend = () => { rec = null; btn.classList.remove("listening"); };
   try { rec.start(); } catch(e) { skyBanner("Mic busy, try again."); }
 }
-const G_HOST = ["https:", "", "www." + "googleapis.com"].join("/");
-const DRIVE_FILES = G_HOST + "/drive/v3/files";
-const DRIVE_UPLOAD = G_HOST + "/upload/drive/v3/files";
-const DRIVE_SCOPE = [
-  G_HOST + "/auth/drive.file",
-  G_HOST + "/auth/gmail.send",
-  G_HOST + "/auth/userinfo.email"
-].join(" ");
+async function gasCall(body) {
+  const url = state.settings.clientId;
+  if (!url) throw new Error("Google Apps Script URL not set.");
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(body)
+  });
+  const res = await r.json();
+  if (!res.ok) throw new Error(res.error || "Apps Script request failed");
+  return res;
+}
 
 function requireDrive() {
-  if (!driveToken || !driveFolder) {
+  if (!state.settings.clientId) {
     skyBanner(t("driveReq"));
     return false;
   }
@@ -906,39 +891,17 @@ function skyBanner(msg) {
 }
 
 async function requestClientIdOtp() {
-  if (!driveToken) return skyBanner("Connect your current Google Drive first to receive the verification OTP.");
+  if (!requireDrive()) return;
   document.getElementById("syncBadge").style.display = "inline-block";
   try {
-    const prof = await (await fetch(G_HOST + "/oauth2/v2/userinfo", {
-      headers: { Authorization: "Bearer " + driveToken }
-    })).json();
-    if (!prof.email) throw new Error("Could not read your Gmail address.");
-
     pendingOtp = String(Math.floor(100000 + Math.random() * 900000));
     otpExpiry = Date.now() + 5 * 60 * 1000;
+    const res = await gasCall({ action: "sendOtp", otp: pendingOtp });
 
-    const rawMail = [
-      "To: " + prof.email,
-      "Subject: Shop Debt Ledger - OTP to Change Drive Client ID",
-      "Content-Type: text/plain; charset=utf-8",
-      "",
-      "Your 6-digit OTP to change the Google Drive Client ID is: " + pendingOtp + "\nExpires in 5 minutes."
-    ].join("\r\n");
-
-    const encoded = btoa(unescape(encodeURIComponent(rawMail)))
-      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-    const res = await fetch(G_HOST + "/gmail/v1/users/me/messages/send", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + driveToken, "Content-Type": "application/json" },
-      body: JSON.stringify({ raw: encoded })
-    });
-    if (!res.ok) throw new Error("Failed to send OTP email. Enable Gmail API in Google Cloud Console.");
-
-    const otpIn = el("input", { type: "number", placeholder: "Enter 6-digit OTP sent to " + prof.email });
+    const otpIn = el("input", { type: "number", placeholder: "Enter 6-digit OTP sent to " + (res.maskedEmail || "your Gmail") });
     showModal([
       el("h3", { style: "margin-top:0;" }, "🔐 Verify Email OTP"),
-      el("p", { class: "dash-sub" }, "An OTP was sent to " + prof.email),
+      el("p", { class: "dash-sub" }, "An OTP was emailed to " + (res.maskedEmail || "your Gmail")),
       otpIn,
       el("div", { class: "grid2" }, [
         el("button", { class: "btn btn-out", onclick: closeModal }, t("cancel")),
@@ -959,118 +922,55 @@ async function requestClientIdOtp() {
   }
 }
 
-let refreshTimer = null;
-
-function autoConnectDrive() {
-  if (state.settings.clientId && !driveToken && window.google && google.accounts) {
-    connectDrive(true);
-  }
-}
-
-function connectDrive(silent) {
-  const isSilent = silent === true;
-  if (!state.settings.clientId) {
-    if (!isSilent) alert("Enter Google OAuth Client ID first.");
-    return;
-  }
-  if (!window.google || !google.accounts) {
-    if (!isSilent) alert("Google Sign-In script still loading or blocked. Check internet and reload.");
-    return;
-  }
-  const cfg = {
-    client_id: state.settings.clientId,
-    scope: DRIVE_SCOPE,
-    callback: async r => {
-      if (r.access_token) {
-        driveToken = r.access_token;
-        if (!userEmailHint) {
-          try {
-            const prof = await (await fetch(G_HOST + "/oauth2/v2/userinfo", {
-              headers: { Authorization: "Bearer " + driveToken }
-            })).json();
-            if (prof.email) {
-              userEmailHint = prof.email;
-              localStorage.setItem("sdl_email_hint", userEmailHint);
-            }
-          } catch (e) {}
-        }
-        clearTimeout(refreshTimer);
-        refreshTimer = setTimeout(() => connectDrive(true), 50 * 60 * 1000);
-        if (!driveFolder) driveFolder = await getFolder();
-        await loadDrive();
-        render();
-      }
-    }
-  };
-  if (userEmailHint) cfg.hint = userEmailHint;
-  google.accounts.oauth2.initTokenClient(cfg).requestAccessToken({
-    prompt: isSilent ? "" : "select_account"
-  });
-}
-
-async function getFolder() {
-  const q = encodeURIComponent("name='Shop_Debt_Ledger_Data' and mimeType='application/vnd.google-apps.folder' and trashed=false");
-  const d = await (await fetch(DRIVE_FILES + "?q=" + q, { headers:{ Authorization:"Bearer " + driveToken } })).json();
-  if (d.files && d.files.length) return d.files[0].id;
-  const f = await (await fetch(DRIVE_FILES, {
-    method: "POST",
-    headers: { Authorization:"Bearer " + driveToken, "Content-Type":"application/json" },
-    body: JSON.stringify({ name:"Shop_Debt_Ledger_Data", mimeType:"application/vnd.google-apps.folder" })
-  })).json();
-  return f.id;
+async function connectDrive() {
+  if (!state.settings.clientId) return;
+  await loadDrive();
+  render();
 }
 
 async function loadDrive() {
-  if (!driveToken || !driveFolder) return;
+  if (!state.settings.clientId) return;
   document.getElementById("syncBadge").style.display = "inline-block";
   try {
-    const q = encodeURIComponent("name='ledger_data.json' and '" + driveFolder + "' in parents and trashed=false");
-    const d = await (await fetch(DRIVE_FILES + "?q=" + q, { headers:{ Authorization:"Bearer " + driveToken } })).json();
-    if (d.files && d.files.length) {
-      driveJsonId = d.files[0].id;
-      const r = await fetch(DRIVE_FILES + "/" + driveJsonId + "?alt=media", { headers:{ Authorization:"Bearer " + driveToken } });
-      if (r.ok) {
-        const saved = await r.json();
-        const cid = state.settings.clientId;
-        Object.assign(state, saved);
-        if (!state.settings.clientId) state.settings.clientId = cid;
-        state.navStack = [];
-        applyTheme();
-        for (const x of state.txs.concat(state.members)) {
-          if (!x.photo && x.driveId) x.photo = await driveFetch(x.driveId);
-        }
+    const res = await gasCall({ action: "load" });
+    driveConnected = true;
+    if (!res.empty && res.data) {
+      const cid = state.settings.clientId;
+      Object.assign(state, res.data);
+      state.settings.clientId = cid;
+      state.navStack = [];
+      applyTheme();
+      for (const x of state.txs.concat(state.members)) {
+        if (!x.photo && x.driveId) x.photo = await driveFetch(x.driveId);
       }
     } else {
       await saveDrive();
     }
   } catch (e) {
+    driveConnected = false;
     skyBanner("Drive sync error: " + e.message);
   } finally {
     document.getElementById("syncBadge").style.display = "none";
   }
 }
-
 async function saveDrive() {
   if (!requireDrive()) return;
   document.getElementById("syncBadge").style.display = "inline-block";
   try {
     const cleanMembers = state.members.map(({ photo, ...rest }) => ({ ...rest, photo: "" }));
     const cleanTxs = state.txs.map(({ photo, ...rest }) => ({ ...rest, photo: "" }));
-    const payload = JSON.stringify({
-      settings: state.settings,
-      families: state.families,
-      members: cleanMembers,
-      txs: cleanTxs,
-      rates: state.rates,
-      oos: state.oos
+    await gasCall({
+      action: "save",
+      data: {
+        settings: state.settings,
+        families: state.families,
+        members: cleanMembers,
+        txs: cleanTxs,
+        rates: state.rates,
+        oos: state.oos
+      }
     });
-    const fd = new FormData();
-    const meta = driveJsonId ? { name:"ledger_data.json" } : { name:"ledger_data.json", parents:[driveFolder] };
-    fd.append("metadata", new Blob([JSON.stringify(meta)], { type:"application/json" }));
-    fd.append("file", new Blob([payload], { type:"application/json" }));
-    const url = driveJsonId ? DRIVE_UPLOAD + "/" + driveJsonId + "?uploadType=multipart" : DRIVE_UPLOAD + "?uploadType=multipart";
-    const r = await (await fetch(url, { method:driveJsonId?"PATCH":"POST", headers:{ Authorization:"Bearer " + driveToken }, body:fd })).json();
-    if (r.id) driveJsonId = r.id;
+    driveConnected = true;
   } catch (e) {
     skyBanner("Drive save error: " + e.message);
   } finally {
@@ -1080,25 +980,21 @@ async function saveDrive() {
 
 async function driveUpload(dataUrl, name) {
   try {
-    const fd = new FormData();
-    fd.append("metadata", new Blob([JSON.stringify({ name, parents:driveFolder?[driveFolder]:[] })], { type:"application/json" }));
-    fd.append("file", await (await fetch(dataUrl)).blob());
-    const r = await (await fetch(DRIVE_UPLOAD + "?uploadType=multipart", { method:"POST", headers:{ Authorization:"Bearer " + driveToken }, body:fd })).json();
-    return r.id || "";
+    const res = await gasCall({ action: "upload", dataUrl, name });
+    return res.id || "";
   } catch (e) { return ""; }
 }
+
 async function driveFetch(id) {
   try {
-    const r = await fetch(DRIVE_FILES + "/" + id + "?alt=media", { headers:{ Authorization:"Bearer " + driveToken } });
-    if (!r.ok) return "";
-    const b = await r.blob();
-    return await new Promise(res => { const fr = new FileReader(); fr.onloadend = () => res(fr.result); fr.readAsDataURL(b); });
+    const res = await gasCall({ action: "fetch", id });
+    return res.dataUrl || "";
   } catch (e) { return ""; }
 }
 
 async function driveDelete(id) {
   try {
-    await fetch(DRIVE_FILES + "/" + id, { method:"DELETE", headers:{ Authorization:"Bearer " + driveToken } });
+    await gasCall({ action: "delete", id });
   } catch (e) {}
 }
 
@@ -1183,8 +1079,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").ca
 loadClientId();
 applyTheme();
 render();
-autoConnectDrive();
+if (state.settings.clientId) connectDrive();
 </script>
 </body>
 </html>
-
