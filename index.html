@@ -225,6 +225,7 @@ function applyTheme() {
 
 function toggleDrawer(o) { document.getElementById("drawer").classList.toggle("open", o); document.getElementById("drawerBg").style.display = o ? "block" : "none"; }
 
+// 1. Replace navigate() & goBack() in index.html:
 function navigate(v, param, skipPush) {
   if (!skipPush && (state.view !== v || state.memId !== param || state.selVillage !== param)) {
     state.navStack.push({ view: state.view, memId: state.memId, selVillage: state.selVillage });
@@ -233,7 +234,8 @@ function navigate(v, param, skipPush) {
   state.q = "";
   const sIn = document.getElementById("searchInput");
   if (sIn) sIn.value = "";
-  if (v === "villageDebt" || v === "villageEveryone") state.selVillage = param;
+  if (v === "home") state.memId = null;
+  else if (v === "villageDebt" || v === "villageEveryone") state.selVillage = param;
   else if (param !== undefined) state.memId = param;
   toggleDrawer(false);
   render();
@@ -243,7 +245,7 @@ function goBack() {
   if (state.navStack.length) {
     const prev = state.navStack.pop();
     state.view = prev.view;
-    state.memId = prev.memId;
+    state.memId = prev.view === "home" ? null : prev.memId;
     state.selVillage = prev.selVillage;
     state.q = "";
     const sIn = document.getElementById("searchInput");
@@ -347,7 +349,7 @@ function renderHome(m) {
     ]));
   }
   m.appendChild(el("div", { class:"card", style:"text-align:center;padding:20px;" }, [
-    el("button", { class:"btn", style:"padding:15px;font-size:1.05rem;", onclick:() => navigate("addItems", state.memId) }, "➕ " + t("addItems")),
+    el("button", { class:"btn", style:"padding:15px;font-size:1.05rem;", onclick:() => navigate("addItems", null) }, "➕ " + t("addItems")),
     el("div", { class:"dash-sub", style:"margin-top:8px;" }, t("addItemsSub"))
   ]));
   m.appendChild(el("div", { class:"card dash-card", onclick:() => navigate("debt") }, [
@@ -404,7 +406,14 @@ function renderAddItems(m) {
     })
   }, "🎙️");
 
-  const scanBtn = el("button", { class:"icon-btn", style:"padding:10px 12px;", title:t("scanFace"), onclick:openScan }, "📷");
+  const scanBtn = el("button", {
+    class:"icon-btn", style:"padding:10px 12px;", title:t("scanFace"),
+    onclick:() => openScan((matchedMember) => {
+      nameIn.value = dText(matchedMember, "name");
+      validateAddItems();
+    })
+  }, "📷");
+
   const fileIn = el("input", { type:"file", accept:"image/*", capture:"environment" });
   fileIn.onchange = async e => { if (e.target.files[0]) photo = await compress(e.target.files[0], 1280, 0.88); };
 
@@ -1001,7 +1010,8 @@ function openMem(mid, prePhoto, preVil, preDescs) {
         if (ex && ex.driveId) await driveDelete(ex.driveId);
         photo = ""; descriptors = [];
         if (ex) { ex.photo = ""; ex.descriptors = []; ex.driveId = ""; await saveDrive(); }
-        closeModal(); render();
+        render();
+        openMemWithData(ex, nIn.value, vIn.value, fIn.value, pIn.value, "", []);
       } }, t("remPhoto"))
     ]));
   }
@@ -1022,7 +1032,10 @@ function openMemWithData(ex, nameVal, vilVal, famVal, phoneVal, photo, descripto
   if (modalInputs[0]) modalInputs[0].dispatchEvent(new Event("input"));
 }
 
-function openScan() {
+let onScanSelectCb = null;
+
+function openScan(onSelectCb) {
+  onScanSelectCb = (typeof onSelectCb === "function") ? onSelectCb : null;
   const vid = el("video", { id:"vid", autoplay:"true", playsinline:"true", muted:"true" });
   const camControls = el("div", { id:"scanCamControls", class:"grid2", style:"margin:10px 0;" }, [
     el("button", { class:"btn btn-out", onclick:() => { facing = facing==="user"?"environment":"user"; startCam(); } }, "🔄 " + t("flip")),
@@ -1062,7 +1075,7 @@ async function matchFace(url) {
   let hits = [];
 
   if (typeof window.findMatchingMembers === "function") {
-    const res = await window.findMatchingMembers(url, 0.55);
+    const res = await window.findMatchingMembers(url, 0.46);
     if (res.error === "no_face_detected") {
       closeModal();
       return skyBanner(t("noFaceCam"));
@@ -1070,14 +1083,18 @@ async function matchFace(url) {
     hits = res.hits || [];
   }
 
-  if (hits.length >= 2) {
-    const list = [el("h3", { style:"margin-top:0;" }, "⚠️ " + hits.length + " " + t("dupAlert"))];
-    hits.forEach(m => list.push(el("div", { class:"card dash-card", onclick:() => showMatch(m.id) }, [el("strong", null, dText(m, "name")), el("span", { class:"debt-txt" }, "₹" + memBal(m.id))])));
-    list.push(el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")));
-    showModal(list);
-  } else if (hits.length === 1) {
+  if (hits.length >= 1) {
+    // If opened from Add Items camera button, fill ONLY the matched name and close modal
+    if (onScanSelectCb) {
+      const cb = onScanSelectCb;
+      onScanSelectCb = null;
+      closeModal();
+      cb(hits[0]);
+      return;
+    }
     showMatch(hits[0].id);
   } else {
+    onScanSelectCb = null;
     showModal([
       el("h3", { style:"margin-top:0;" }, t("noMatch")),
       el("img", { src:url, class:"thumb", style:"width:90px;height:90px;margin-bottom:12px;" }),
@@ -1086,7 +1103,6 @@ async function matchFace(url) {
     ]);
   }
 }
-
 function showMatch(mid) {
   const m = state.members.find(x => x.id === mid);
   const txs = state.txs.filter(x => x.memId === m.id).sort((a,b) => new Date(b.ts) - new Date(a.ts));
@@ -1426,8 +1442,8 @@ applyTheme();
 render();
 if (state.settings.clientId) connectDrive();
 </script>
-<script src="face.js?v=12"></script>
-<script src="voice.js?v=12"></script>
+<script src="face.js?v=13"></script>
+<script src="voice.js?v=13"></script>
 </body>
 </html>
 
