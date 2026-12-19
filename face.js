@@ -1,28 +1,8 @@
-// face.js — Ultra-Fast Face ID & Matcher for Mobile (Instant Camera + Preloaded TinyFaceDetector)
+// face.js — Instant Face ID & Matcher (Android & iPhone)
 
-const FACE_SCRIPT_URL = "https://jsdelivr.net";
 const MODEL_URL = "https://jsdelivr.net";
 let modelsLoaded = false;
 let loadingPromise = null;
-
-function loadFaceScript() {
-  return new Promise((resolve, reject) => {
-    if (window.faceapi) return resolve(window.faceapi);
-    const existing = document.querySelector('script[data-faceapi="1"]');
-    if (existing) {
-      existing.addEventListener("load", () => resolve(window.faceapi));
-      existing.addEventListener("error", () => reject(new Error("Script load error")));
-      return;
-    }
-    const s = document.createElement("script");
-    s.src = FACE_SCRIPT_URL;
-    s.async = true;
-    s.setAttribute("data-faceapi", "1");
-    s.onload = () => window.faceapi ? resolve(window.faceapi) : reject(new Error("faceapi missing"));
-    s.onerror = () => reject(new Error("Failed to load face-api script"));
-    document.head.appendChild(s);
-  });
-}
 
 async function ensureFaceModels() {
   if (modelsLoaded && window.faceapi) return true;
@@ -30,11 +10,16 @@ async function ensureFaceModels() {
 
   loadingPromise = (async () => {
     try {
-      const api = await loadFaceScript();
+      // Wait up to 8 seconds for window.faceapi if script is still downloading
+      for (let i = 0; i < 40 && !window.faceapi; i++) {
+        await new Promise(r => setTimeout(r, 200));
+      }
+      if (!window.faceapi) return false;
+
       await Promise.all([
-        api.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-        api.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
-        api.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        window.faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        window.faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+        window.faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
       ]);
       modelsLoaded = true;
       return true;
@@ -48,7 +33,7 @@ async function ensureFaceModels() {
   return loadingPromise;
 }
 
-setTimeout(() => { ensureFaceModels(); }, 1200);
+setTimeout(() => { ensureFaceModels(); }, 1000);
 
 function getDetectorOptions() {
   return new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
@@ -81,6 +66,7 @@ window.extractFaceDescriptor = async function(dataUrl) {
     img.src = dataUrl;
   });
 };
+
 window.openFaceIdEnroll = async function(onComplete) {
   const isTe = state.settings.lang === "te";
   const steps = isTe
@@ -94,7 +80,7 @@ window.openFaceIdEnroll = async function(onComplete) {
   let stepIdx = 0;
 
   const statusTxt = el("div", { style:"font-weight:700;font-size:1rem;margin:10px 0;color:var(--acc);text-align:center;" },
-    isTe ? "⏳ కెమెరా & ఫేస్ AI లోడ్ అవుతోంది..." : "⏳ Opening camera & Face AI..."
+    isTe ? "⏳ కెమెరా తెరుస్తోంది..." : "⏳ Opening camera..."
   );
 
   const ringWrap = el("div", {
@@ -118,25 +104,22 @@ window.openFaceIdEnroll = async function(onComplete) {
     el("button", { class:"btn btn-out", onclick:() => { cleanup(); closeModal(); } }, t("cancel"))
   ]);
 
-  // Start camera AND download models in parallel so the video feed shows immediately
-  const camPromise = navigator.mediaDevices.getUserMedia({
-    video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 320 } }
-  });
-  const modelPromise = ensureFaceModels();
-
   try {
-    camStream = await camPromise;
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 320 } }
+    });
     if (!active) { cleanup(); return; }
     vid.srcObject = camStream;
     await vid.play();
   } catch (e) {
-    statusTxt.textContent = "Camera permission denied or unavailable.";
+    statusTxt.textContent = "Camera blocked. Please allow camera permission.";
     return;
   }
 
-  const ready = await modelPromise;
+  statusTxt.textContent = isTe ? "⏳ ఫేస్ AI సిద్ధమవుతోంది..." : "⏳ Loading Face AI...";
+  const ready = await ensureFaceModels();
   if (!ready || !active) {
-    statusTxt.textContent = "Failed to load Face AI. Check internet & try again.";
+    statusTxt.textContent = "Face AI failed to load. Check internet connection.";
     return;
   }
 
