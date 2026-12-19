@@ -1,4 +1,4 @@
-// face.js — Instant Face ID & Matcher (Android & iPhone)
+// face.js — Ultra-Fast Face ID & HD Portrait Capture (Android & iPhone)
 
 const CDN_BASE = "https://" + "cdn.jsdelivr.net/npm/@vladmandic/face-api";
 const FACE_SCRIPT_URL = CDN_BASE + "/dist/face-api.js";
@@ -9,11 +9,18 @@ let loadingPromise = null;
 function loadFaceScript() {
   return new Promise((resolve, reject) => {
     if (window.faceapi) return resolve(window.faceapi);
+    const existing = document.querySelector('script[data-faceapi="1"]');
+    if (existing) {
+      existing.addEventListener("load", () => resolve(window.faceapi));
+      existing.addEventListener("error", () => reject(new Error("Script load error")));
+      return;
+    }
     const s = document.createElement("script");
     s.src = FACE_SCRIPT_URL;
     s.async = true;
+    s.setAttribute("data-faceapi", "1");
     s.onload = () => window.faceapi ? resolve(window.faceapi) : reject(new Error("faceapi missing"));
-    s.onerror = () => reject(new Error("Script load failed"));
+    s.onerror = () => reject(new Error("Failed to load face-api script"));
     document.head.appendChild(s);
   });
 }
@@ -41,7 +48,6 @@ async function ensureFaceModels() {
 
   return loadingPromise;
 }
-
 
 setTimeout(() => { ensureFaceModels(); }, 1000);
 
@@ -76,7 +82,6 @@ window.extractFaceDescriptor = async function(dataUrl) {
     img.src = dataUrl;
   });
 };
-
 window.openFaceIdEnroll = async function(onComplete) {
   const isTe = state.settings.lang === "te";
   const steps = isTe
@@ -88,7 +93,7 @@ window.openFaceIdEnroll = async function(onComplete) {
   let capturedDescriptors = [];
   let centerPhoto = "";
   let stepIdx = 0;
-  let enrollFacing = "environment"; // Default BACK camera
+  let enrollFacing = "environment";
 
   const statusTxt = el("div", { style:"font-weight:700;font-size:.95rem;margin:10px 0;color:var(--acc);text-align:center;" },
     isTe ? "⏳ కెమెరా తెరుస్తోంది..." : "⏳ Opening back camera..."
@@ -112,14 +117,13 @@ window.openFaceIdEnroll = async function(onComplete) {
     if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
     vid.style.transform = enrollFacing === "user" ? "scaleX(-1)" : "none";
     camStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: enrollFacing, width: { ideal: 480 }, height: { ideal: 480 } }
+      video: { facingMode: enrollFacing, width: { ideal: 1080 }, height: { ideal: 1080 } }
     });
     if (!active) { cleanup(); return; }
     vid.srcObject = camStream;
     await vid.play();
   };
 
-  // Option 1: Switch Camera (Back <-> Front)
   const flipBtn = el("button", {
     class:"btn btn-out", type:"button",
     onclick:async () => {
@@ -128,17 +132,16 @@ window.openFaceIdEnroll = async function(onComplete) {
     }
   }, "🔄 " + t("flip"));
 
-  // Option 2: Instant Capture (No waiting for 3 angles)
   const snapNowBtn = el("button", {
     class:"btn btn-grn", type:"button",
     onclick:async () => {
       if (vid.readyState < 2) return;
       snapNowBtn.disabled = true;
-      statusTxt.textContent = isTe ? "📸 ఫోటో సేవ్ అవుతోంది..." : "📸 Capturing photo...";
+      statusTxt.textContent = isTe ? "📸 ఫోటో సేవ్ అవుతోంది..." : "📸 Capturing HD photo...";
       const c = document.createElement("canvas");
-      c.width = 400; c.height = 400;
-      c.getContext("2d").drawImage(vid, 0, 0, 400, 400);
-      const instantPhoto = c.toDataURL("image/jpeg", 0.85);
+      c.width = 800; c.height = 800;
+      c.getContext("2d").drawImage(vid, 0, 0, 800, 800);
+      const instantPhoto = c.toDataURL("image/jpeg", 0.92);
       cleanup();
       closeModal();
 
@@ -198,9 +201,9 @@ window.openFaceIdEnroll = async function(onComplete) {
           capturedDescriptors.push(Array.from(det.descriptor));
           if (stepIdx === 0) {
             const c = document.createElement("canvas");
-            c.width = 400; c.height = 400;
-            c.getContext("2d").drawImage(vid, 0, 0, 400, 400);
-            centerPhoto = c.toDataURL("image/jpeg", 0.85);
+            c.width = 800; c.height = 800;
+            c.getContext("2d").drawImage(vid, 0, 0, 800, 800);
+            centerPhoto = c.toDataURL("image/jpeg", 0.92);
           }
           stepIdx++;
           const deg = Math.round((stepIdx / 3) * 360);
