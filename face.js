@@ -1,25 +1,44 @@
-// face.js — iPhone Face ID-Style Live Guided Face Capture & Matcher (vladmandic/face-api)
+// face.js — Reliable Face ID Live Capture & Matcher (vladmandic/face-api UMD Loader)
 
-const FACE_API_CDN = "https://jsdelivr.net";
+const FACE_SCRIPT_URL = "https://jsdelivr.net";
 const MODEL_URL = "https://jsdelivr.net";
-let faceApi = null;
 let modelsLoaded = false;
+let loadingPromise = null;
+
+function loadFaceScript() {
+  return new Promise((resolve, reject) => {
+    if (window.faceapi) return resolve(window.faceapi);
+    const s = document.createElement("script");
+    s.src = FACE_SCRIPT_URL;
+    s.async = true;
+    s.onload = () => window.faceapi ? resolve(window.faceapi) : reject(new Error("faceapi missing"));
+    s.onerror = () => reject(new Error("Failed to load face-api script"));
+    document.head.appendChild(s);
+  });
+}
 
 async function ensureFaceModels() {
-  if (modelsLoaded && faceApi) return true;
-  try {
-    if (!faceApi) faceApi = await import(FACE_API_CDN);
-    await Promise.all([
-      faceApi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
-      faceApi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-      faceApi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-    ]);
-    modelsLoaded = true;
-    return true;
-  } catch (e) {
-    console.error("Face model load error:", e);
-    return false;
-  }
+  if (modelsLoaded && window.faceapi) return true;
+  if (loadingPromise) return loadingPromise;
+
+  loadingPromise = (async () => {
+    try {
+      const api = await loadFaceScript();
+      await Promise.all([
+        api.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+        api.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+        api.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+      ]);
+      modelsLoaded = true;
+      return true;
+    } catch (e) {
+      console.error("Face model load error:", e);
+      loadingPromise = null;
+      return false;
+    }
+  })();
+
+  return loadingPromise;
 }
 
 window.extractFaceDescriptor = async function(dataUrl) {
@@ -31,8 +50,8 @@ window.extractFaceDescriptor = async function(dataUrl) {
     img.crossOrigin = "anonymous";
     img.onload = async () => {
       try {
-        const det = await faceApi
-          .detectSingleFace(img, new faceApi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
+        const det = await window.faceapi
+          .detectSingleFace(img, new window.faceapi.SsdMobilenetv1Options({ minConfidence: 0.45 }))
           .withFaceLandmarks()
           .withFaceDescriptor();
         resolve(det ? Array.from(det.descriptor) : null);
@@ -45,7 +64,6 @@ window.extractFaceDescriptor = async function(dataUrl) {
   });
 };
 
-// iPhone Face ID-Style Guided 3-Angle Live Capture
 window.openFaceIdEnroll = async function(onComplete) {
   const isTe = state.settings.lang === "te";
   const steps = isTe
@@ -59,7 +77,7 @@ window.openFaceIdEnroll = async function(onComplete) {
   let stepIdx = 0;
 
   const statusTxt = el("div", { style:"font-weight:700;font-size:1rem;margin:10px 0;color:var(--acc);text-align:center;" },
-    isTe ? "⏳ ఫేస్ స్కానర్ సిద్ధమవుతోంది..." : "⏳ Starting Face ID scanner..."
+    isTe ? "⏳ ఫేస్ స్కానర్ లోడ్ అవుతోంది..." : "⏳ Loading Face ID models..."
   );
 
   const ringWrap = el("div", {
@@ -70,7 +88,6 @@ window.openFaceIdEnroll = async function(onComplete) {
     style:"width:100%;height:100%;object-fit:cover;border-radius:50%;transform:scaleX(-1);background:#000;"
   });
   ringWrap.appendChild(vid);
-
   const cleanup = () => {
     active = false;
     if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
@@ -82,9 +99,10 @@ window.openFaceIdEnroll = async function(onComplete) {
     statusTxt,
     el("button", { class:"btn btn-out", onclick:() => { cleanup(); closeModal(); } }, t("cancel"))
   ]);
+
   const ready = await ensureFaceModels();
   if (!ready || !active) {
-    statusTxt.textContent = "Failed to load AI models.";
+    statusTxt.textContent = "Internet required once to load Face ID AI.";
     return;
   }
 
@@ -102,8 +120,8 @@ window.openFaceIdEnroll = async function(onComplete) {
   const loop = async () => {
     if (!active) return;
     if (vid.readyState === 4) {
-      const det = await faceApi
-        .detectSingleFace(vid, new faceApi.SsdMobilenetv1Options({ minConfidence: 0.55 }))
+      const det = await window.faceapi
+        .detectSingleFace(vid, new window.faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
         .withFaceLandmarks()
         .withFaceDescriptor();
 
@@ -154,34 +172,38 @@ window.openFaceIdEnroll = async function(onComplete) {
 };
 
 window.findMatchingMembers = async function(scannedDataUrl, threshold = 0.55) {
-  const queryDesc = await window.extractFaceDescriptor(scannedDataUrl);
-  if (!queryDesc) return { error: "no_face_detected", hits: [] };
+  try {
+    const queryDesc = await window.extractFaceDescriptor(scannedDataUrl);
+    if (!queryDesc) return { error: "no_face_detected", hits: [] };
 
-  const labeledDescriptors = [];
-  for (const m of state.members) {
-    if (Array.isArray(m.descriptors) && m.descriptors.length > 0) {
-      const floatArrays = m.descriptors.map(arr => new Float32Array(arr));
-      labeledDescriptors.push(new faceApi.LabeledFaceDescriptors(m.id, floatArrays));
+    const labeledDescriptors = [];
+    for (const m of state.members) {
+      if (Array.isArray(m.descriptors) && m.descriptors.length > 0) {
+        const floatArrays = m.descriptors.map(arr => new Float32Array(arr));
+        labeledDescriptors.push(new window.faceapi.LabeledFaceDescriptors(m.id, floatArrays));
+      }
     }
+
+    if (!labeledDescriptors.length) return { error: "no_registered_faces", hits: [] };
+
+    const queryFloat = new Float32Array(queryDesc);
+    const scoredHits = [];
+
+    for (const ld of labeledDescriptors) {
+      let bestDist = 1.0;
+      for (const refDesc of ld.descriptors) {
+        const dist = window.faceapi.euclideanDistance(queryFloat, refDesc);
+        if (dist < bestDist) bestDist = dist;
+      }
+      if (bestDist <= threshold) {
+        const mem = state.members.find(x => x.id === ld.label);
+        if (mem) scoredHits.push({ member: mem, distance: bestDist });
+      }
+    }
+
+    scoredHits.sort((a, b) => a.distance - b.distance);
+    return { error: null, hits: scoredHits.map(h => h.member) };
+  } catch (e) {
+    return { error: "scan_error", hits: [] };
   }
-
-  if (!labeledDescriptors.length) return { error: "no_registered_faces", hits: [] };
-
-  const queryFloat = new Float32Array(queryDesc);
-  const scoredHits = [];
-
-  for (const ld of labeledDescriptors) {
-    let bestDist = 1.0;
-    for (const refDesc of ld.descriptors) {
-      const dist = faceApi.euclideanDistance(queryFloat, refDesc);
-      if (dist < bestDist) bestDist = dist;
-    }
-    if (bestDist <= threshold) {
-      const mem = state.members.find(x => x.id === ld.label);
-      if (mem) scoredHits.push({ member: mem, distance: bestDist });
-    }
-  }
-
-  scoredHits.sort((a, b) => a.distance - b.distance);
-  return { error: null, hits: scoredHits.map(h => h.member) };
 };
