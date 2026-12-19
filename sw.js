@@ -1,29 +1,64 @@
-const CACHE = 'shop-ledger-v8';
-const FILES = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = "sdl-cache-v3";
+const CORE_ASSETS = [
+  "./",
+  "./index.html",
+  "./manifest.json",
+  "./face.js",
+  "./voice.js"
+];
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+  );
   self.skipWaiting();
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
   );
   self.clients.claim();
 });
 
-self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  if (e.request.mode === 'navigate' || e.request.url.endsWith('index.html')) {
-    e.respondWith(
-      fetch(e.request).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
-        return res;
-      }).catch(() => caches.match(e.request))
+self.addEventListener("fetch", (event) => {
+  const url = event.request.url;
+
+  // Never cache POST requests, Google Drive Apps Script, or Gemini API calls
+  if (
+    event.request.method !== "GET" ||
+    url.includes("https://google.com") ||
+    url.includes("https://googleusercontent.com") ||
+    url.includes("https://googleapis.com")
+  ) {
+    return;
+  }
+
+  // Cache face-api models from jsDelivr once downloaded so face scanning is instant
+  if (url.includes("cdn.jsdelivr.net/npm/@vladmandic/face-api")) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          return res;
+        });
+      })
     );
     return;
   }
-  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+
+  // Network-first for app HTML/JS files so GitHub updates appear immediately
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(event.request))
+  );
 });
