@@ -1,4 +1,4 @@
-const CACHE_NAME = "sdl-cache-v10";
+const CACHE_NAME = "sdl-cache-v11";
 const CORE_ASSETS = [
   "./",
   "./index.html",
