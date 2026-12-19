@@ -899,18 +899,20 @@ async function deleteMember(mid) {
   render();
 }
 
-function openMem(mid, prePhoto, preVil) {
+function openMem(mid, prePhoto, preVil, preDescs) {
   const ex = mid ? state.members.find(x => x.id === mid) : null;
   const fam = ex ? state.families.find(x => x.id === ex.famId) : null;
-  let photo = ex ? ex.photo : (prePhoto || "");
-  let descriptors = ex && Array.isArray(ex.descriptors) ? [...ex.descriptors] : [];
+  let photo = prePhoto || (ex ? ex.photo : "");
+  let descriptors = Array.isArray(preDescs) && preDescs.length
+    ? [...preDescs]
+    : (ex && Array.isArray(ex.descriptors) ? [...ex.descriptors] : []);
 
   const nIn = el("input", { value:ex ? dText(ex, "name") : "" });
   const vIn = el("input", { value:fam ? dText(fam, "village") : (preVil || "") });
   const fIn = el("input", { value:fam ? dText(fam, "name") : "" });
   const pIn = el("input", { value:ex ? ex.phone : "" });
   const faceStatus = el("div", { class:"dash-sub", style:"margin:6px 0 12px;color:var(--acc);" },
-    descriptors.length ? "✅ Face ID Ready (" + descriptors.length + " angles)" : "🧬 Face ID not set yet"
+    descriptors.length ? "✅ Face ID Ready (" + descriptors.length + " angles)" : (photo ? "✅ Photo Ready" : "🧬 Face ID not set yet")
   );
 
   const saveBtn = el("button", { class:"btn", disabled:true }, t("saveMem"));
@@ -921,7 +923,8 @@ function openMem(mid, prePhoto, preVil) {
   vIn.oninput = validateMem;
   fIn.oninput = validateMem;
   validateMem();
-  if (prePhoto && typeof window.extractFaceDescriptor === "function") {
+
+  if (prePhoto && (!preDescs || !preDescs.length) && typeof window.extractFaceDescriptor === "function") {
     window.extractFaceDescriptor(prePhoto).then(desc => {
       if (desc) {
         descriptors = [desc];
@@ -935,9 +938,9 @@ function openMem(mid, prePhoto, preVil) {
     onclick:() => {
       if (typeof window.openFaceIdEnroll === "function") {
         window.openFaceIdEnroll((result) => {
-          photo = result.photo || photo;
-          descriptors = result.descriptors || descriptors;
-          openMemWithData(ex, nIn.value, vIn.value, fIn.value, pIn.value, photo, descriptors);
+          const newPhoto = result.photo || photo;
+          const newDescs = (result.descriptors && result.descriptors.length) ? result.descriptors : descriptors;
+          openMemWithData(ex, nIn.value, vIn.value, fIn.value, pIn.value, newPhoto, newDescs);
         });
       }
     }
@@ -962,8 +965,8 @@ function openMem(mid, prePhoto, preVil) {
       state.families.push(tf);
     }
 
-    let driveId = ex ? ex.driveId : "";
-    if (photo && (!ex || photo !== ex.photo)) {
+    let driveId = ex ? (ex.driveId || "") : "";
+    if (photo && (!ex || photo !== ex.photo || !driveId)) {
       if (ex && ex.driveId) await driveDelete(ex.driveId);
       driveId = await driveUpload(photo, "face_" + Date.now() + ".jpg", "Face_Photos");
     }
@@ -1010,16 +1013,15 @@ function openMem(mid, prePhoto, preVil) {
 }
 
 function openMemWithData(ex, nameVal, vilVal, famVal, phoneVal, photo, descriptors) {
-  openMem(ex ? ex.id : null, photo, vilVal);
+  openMem(ex ? ex.id : null, photo, vilVal, descriptors);
   const modalInputs = document.querySelectorAll("#modalBox input");
   if (modalInputs[0]) modalInputs[0].value = nameVal;
   if (modalInputs[1]) modalInputs[1].value = vilVal;
   if (modalInputs[2]) modalInputs[2].value = famVal;
   if (modalInputs[3]) modalInputs[3].value = phoneVal;
   if (modalInputs[0]) modalInputs[0].dispatchEvent(new Event("input"));
-  const statusDiv = document.querySelector("#modalBox .dash-sub");
-  if (statusDiv && descriptors.length) statusDiv.textContent = "✅ Face ID Ready (" + descriptors.length + " angles)";
 }
+
 function openScan() {
   const vid = el("video", { id:"vid", autoplay:"true", playsinline:"true", muted:"true" });
   const camControls = el("div", { id:"scanCamControls", class:"grid2", style:"margin:10px 0;" }, [
