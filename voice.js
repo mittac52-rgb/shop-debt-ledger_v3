@@ -3,7 +3,6 @@
 let activeRec = null;
 let activeBtn = null;
 
-// 1. Display Helper: Shows Telugu or English dynamically for ANY object
 window.disp = function(obj, field = "name") {
   if (!obj) return "";
   const isTe = state.settings.lang === "te";
@@ -11,7 +10,6 @@ window.disp = function(obj, field = "name") {
   return obj[field + "_en"] || obj[field] || obj[field + "_te"] || "";
 };
 
-// 2. Free Bilingual Auto-Translator (Works for any new Telugu or English words)
 window.bilingualize = async function(text) {
   const clean = (text || "").trim();
   if (!clean) return { en: "", te: "" };
@@ -31,7 +29,6 @@ window.bilingualize = async function(text) {
   }
 };
 
-// 3. Convert Spoken Telugu Number Words into Digits for Auto-Summing
 window.normalizeTeluguNumbers = function(text) {
   let out = " " + text + " ";
   const replacements = [
@@ -55,7 +52,6 @@ window.normalizeTeluguNumbers = function(text) {
   return out.replace(/\s+/g, " ").trim();
 };
 
-// 4. Smart Fuzzy Similarity (Adapts to slight spelling/accent differences)
 function similarityScore(a, b) {
   a = (a || "").toLowerCase().trim();
   b = (b || "").toLowerCase().trim();
@@ -78,7 +74,6 @@ function similarityScore(a, b) {
   return 1 - matrix[a.length][b.length] / Math.max(a.length, b.length);
 }
 
-// Find closest member using saved Telugu/English names + learned voice aliases
 window.findBestMemberMatch = async function(spoken) {
   const b = await window.bilingualize(spoken);
   const candidates = [spoken, b.en, b.te].filter(Boolean);
@@ -97,9 +92,8 @@ window.findBestMemberMatch = async function(spoken) {
       }
     }
   }
-  return bestScore >= 0.68 ? bestMem : null;
+  return bestScore >= 0.65 ? bestMem : null;
 };
-// 5. One-Click Backfill for Existing Old Names in Google Drive
 window.translateAllExistingData = async function() {
   skyBanner(state.settings.lang === "te" ? "⏳ పాత పేర్లను తెలుగు/ఇంగ్లీషులోకి మారుస్తోంది..." : "⏳ Translating existing names to Telugu & English...");
 
@@ -125,18 +119,20 @@ window.translateAllExistingData = async function() {
   skyBanner(state.settings.lang === "te" ? "✅ అన్ని పాత పేర్లు రెండు భాషల్లోకి మార్చబడ్డాయి!" : "✅ All existing names & notes translated!");
 };
 
-// 6. Dedicated Speech Recognition Helper (Auto-stops after 5s if no speech)
 window.listenSpeech = function(btn, onTextReady, forceLang) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return skyBanner("Speech recognition not supported on this browser.");
 
   if (activeRec) {
-    try { activeRec.stop(); } catch (e) {}
+    try { activeRec.abort(); } catch (e) {}
     if (activeBtn) activeBtn.classList.remove("listening");
     const wasSame = activeBtn === btn;
     activeRec = null;
     activeBtn = null;
-    if (wasSame) return;
+    if (wasSame) {
+      document.getElementById("skyBar").style.display = "none";
+      return;
+    }
   }
 
   const rec = new SR();
@@ -145,47 +141,71 @@ window.listenSpeech = function(btn, onTextReady, forceLang) {
 
   const langCode = forceLang || (state.settings.lang === "te" ? "te-IN" : "en-IN");
   rec.lang = langCode;
-  rec.interimResults = false;
+  rec.interimResults = true;
+  rec.continuous = false;
   rec.maxAlternatives = 1;
 
-  let gotResult = false;
+  let heardSomething = false;
+  let finalTranscript = "";
+
   const silenceTimer = setTimeout(() => {
-    if (!gotResult && activeRec === rec) {
-      try { rec.stop(); } catch (e) {}
+    if (!heardSomething && activeRec === rec) {
+      try { rec.abort(); } catch (e) {}
       skyBanner(langCode === "te-IN" ? "⏱️ శబ్దం వినిపించలేదు — మైక్ ఆఫ్ చేయబడింది." : "⏱️ No speech detected — mic turned off.");
     }
   }, 5000);
 
   if (btn) btn.classList.add("listening");
-  skyBanner(langCode === "te-IN" ? "🎙️ 5 సెకన్లలో తెలుగులో మాట్లాడండి..." : "🎙️ Speak within 5 seconds...");
+  skyBanner(langCode === "te-IN" ? "🎙️ మాట్లాడండి (వింటున్నాను)..." : "🎙️ Listening... speak now");
 
-  rec.onresult = async (e) => {
-    gotResult = true;
+  rec.onspeechstart = () => {
+    heardSomething = true;
     clearTimeout(silenceTimer);
-    const rawTranscript = e.results[0][0].transcript.trim();
-    const normalized = window.normalizeTeluguNumbers(rawTranscript);
-    document.getElementById("skyBar").style.display = "none";
-    await onTextReady(normalized, rawTranscript);
+    skyBanner(langCode === "te-IN" ? "🗣️ వింటున్నాను..." : "🗣️ Hearing you...");
   };
 
+  rec.onresult = (e) => {
+    heardSomething = true;
+    clearTimeout(silenceTimer);
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalTranscript += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    const preview = (finalTranscript || interim).trim();
+    if (preview) skyBanner("🎙️ " + preview);
+  };
   rec.onerror = (err) => {
     clearTimeout(silenceTimer);
-    if (err.error !== "aborted") {
-      skyBanner(state.settings.lang === "te" ? "మైక్ లోపం: మళ్ళీ ప్రయత్నించండి (" + err.error + ")" : "Mic error: " + err.error);
+    if (err.error !== "aborted" && err.error !== "no-speech") {
+      skyBanner(state.settings.lang === "te" ? "మైక్ లోపం: " + err.error : "Mic error: " + err.error);
+    } else if (err.error === "no-speech") {
+      skyBanner(langCode === "te-IN" ? "⏱️ శబ్దం వినిపించలేదు — మైక్ ఆఫ్ చేయబడింది." : "⏱️ No speech detected — mic turned off.");
     }
   };
 
-  rec.onend = () => {
+  rec.onend = async () => {
     clearTimeout(silenceTimer);
     if (btn) btn.classList.remove("listening");
     activeRec = null;
     activeBtn = null;
+
+    const clean = finalTranscript.trim();
+    if (clean) {
+      document.getElementById("skyBar").style.display = "none";
+      const normalized = window.normalizeTeluguNumbers(clean);
+      await onTextReady(normalized, clean);
+    }
   };
 
-  try { rec.start(); } catch (e) { clearTimeout(silenceTimer); skyBanner("Mic busy, tap again."); }
+  try {
+    rec.start();
+  } catch (e) {
+    clearTimeout(silenceTimer);
+    skyBanner("Mic busy, tap again.");
+  }
 };
 
-// 7. Floating Global Telugu Voice Assistant Button
 function initFloatingAssistant() {
   if (document.getElementById("globalVoiceBtn")) return;
   const btn = document.createElement("button");
