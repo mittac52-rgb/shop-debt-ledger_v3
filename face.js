@@ -1,4 +1,4 @@
-// face.js — Reliable Face ID Live Capture & Matcher (vladmandic/face-api UMD Loader)
+// face.js — Ultra-Fast Face ID & Matcher for Mobile (Preloaded TinyFaceDetector + 128-D Descriptors)
 
 const FACE_SCRIPT_URL = "https://jsdelivr.net";
 const MODEL_URL = "https://jsdelivr.net";
@@ -25,8 +25,8 @@ async function ensureFaceModels() {
     try {
       const api = await loadFaceScript();
       await Promise.all([
-        api.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
-        api.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+        api.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        api.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
         api.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
       ]);
       modelsLoaded = true;
@@ -41,6 +41,13 @@ async function ensureFaceModels() {
   return loadingPromise;
 }
 
+// Preload models in the background 1.5s after page open so scanning is instant
+setTimeout(() => { ensureFaceModels(); }, 1500);
+
+function getDetectorOptions() {
+  return new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+}
+
 window.extractFaceDescriptor = async function(dataUrl) {
   const ready = await ensureFaceModels();
   if (!ready) return null;
@@ -50,9 +57,15 @@ window.extractFaceDescriptor = async function(dataUrl) {
     img.crossOrigin = "anonymous";
     img.onload = async () => {
       try {
+        // Resize to 320x320 max for sub-second mobile inference
+        const c = document.createElement("canvas");
+        c.width = 320;
+        c.height = 320;
+        c.getContext("2d").drawImage(img, 0, 0, 320, 320);
+
         const det = await window.faceapi
-          .detectSingleFace(img, new window.faceapi.SsdMobilenetv1Options({ minConfidence: 0.45 }))
-          .withFaceLandmarks()
+          .detectSingleFace(c, getDetectorOptions())
+          .withFaceLandmarks(true)
           .withFaceDescriptor();
         resolve(det ? Array.from(det.descriptor) : null);
       } catch (err) {
@@ -63,7 +76,6 @@ window.extractFaceDescriptor = async function(dataUrl) {
     img.src = dataUrl;
   });
 };
-
 window.openFaceIdEnroll = async function(onComplete) {
   const isTe = state.settings.lang === "te";
   const steps = isTe
@@ -77,7 +89,7 @@ window.openFaceIdEnroll = async function(onComplete) {
   let stepIdx = 0;
 
   const statusTxt = el("div", { style:"font-weight:700;font-size:1rem;margin:10px 0;color:var(--acc);text-align:center;" },
-    isTe ? "⏳ ఫేస్ స్కానర్ లోడ్ అవుతోంది..." : "⏳ Loading Face ID models..."
+    isTe ? "⏳ ఫేస్ స్కానర్ సిద్ధమవుతోంది..." : "⏳ Starting Face ID..."
   );
 
   const ringWrap = el("div", {
@@ -88,6 +100,7 @@ window.openFaceIdEnroll = async function(onComplete) {
     style:"width:100%;height:100%;object-fit:cover;border-radius:50%;transform:scaleX(-1);background:#000;"
   });
   ringWrap.appendChild(vid);
+
   const cleanup = () => {
     active = false;
     if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
@@ -107,7 +120,7 @@ window.openFaceIdEnroll = async function(onComplete) {
   }
 
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 320 } } });
     vid.srcObject = camStream;
     await vid.play();
   } catch (e) {
@@ -121,8 +134,8 @@ window.openFaceIdEnroll = async function(onComplete) {
     if (!active) return;
     if (vid.readyState === 4) {
       const det = await window.faceapi
-        .detectSingleFace(vid, new window.faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
-        .withFaceLandmarks()
+        .detectSingleFace(vid, getDetectorOptions())
+        .withFaceLandmarks(true)
         .withFaceDescriptor();
 
       if (det) {
@@ -143,8 +156,8 @@ window.openFaceIdEnroll = async function(onComplete) {
           capturedDescriptors.push(Array.from(det.descriptor));
           if (stepIdx === 0) {
             const c = document.createElement("canvas");
-            c.width = 480; c.height = 480;
-            c.getContext("2d").drawImage(vid, 0, 0, 480, 480);
+            c.width = 360; c.height = 360;
+            c.getContext("2d").drawImage(vid, 0, 0, 360, 360);
             centerPhoto = c.toDataURL("image/jpeg", 0.85);
           }
           stepIdx++;
@@ -153,14 +166,14 @@ window.openFaceIdEnroll = async function(onComplete) {
 
           if (stepIdx >= 3) {
             statusTxt.textContent = isTe ? "✅ ఫేస్ ID పూర్తయింది!" : "✅ Face ID Complete!";
-            await new Promise(r => setTimeout(r, 450));
+            await new Promise(r => setTimeout(r, 350));
             cleanup();
             closeModal();
             if (onComplete) onComplete({ photo: centerPhoto, descriptors: capturedDescriptors });
             return;
           } else {
             statusTxt.textContent = steps[stepIdx];
-            await new Promise(r => setTimeout(r, 600));
+            await new Promise(r => setTimeout(r, 450));
           }
         }
       }
