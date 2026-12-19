@@ -1,4 +1,4 @@
-// face.js — Ultra-Fast Face ID & Matcher for Mobile (Preloaded TinyFaceDetector + 128-D Descriptors)
+// face.js — Ultra-Fast Face ID & Matcher for Mobile (Instant Camera + Preloaded TinyFaceDetector)
 
 const FACE_SCRIPT_URL = "https://jsdelivr.net";
 const MODEL_URL = "https://jsdelivr.net";
@@ -8,9 +8,16 @@ let loadingPromise = null;
 function loadFaceScript() {
   return new Promise((resolve, reject) => {
     if (window.faceapi) return resolve(window.faceapi);
+    const existing = document.querySelector('script[data-faceapi="1"]');
+    if (existing) {
+      existing.addEventListener("load", () => resolve(window.faceapi));
+      existing.addEventListener("error", () => reject(new Error("Script load error")));
+      return;
+    }
     const s = document.createElement("script");
     s.src = FACE_SCRIPT_URL;
     s.async = true;
+    s.setAttribute("data-faceapi", "1");
     s.onload = () => window.faceapi ? resolve(window.faceapi) : reject(new Error("faceapi missing"));
     s.onerror = () => reject(new Error("Failed to load face-api script"));
     document.head.appendChild(s);
@@ -41,8 +48,7 @@ async function ensureFaceModels() {
   return loadingPromise;
 }
 
-// Preload models in the background 1.5s after page open so scanning is instant
-setTimeout(() => { ensureFaceModels(); }, 1500);
+setTimeout(() => { ensureFaceModels(); }, 1200);
 
 function getDetectorOptions() {
   return new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
@@ -57,7 +63,6 @@ window.extractFaceDescriptor = async function(dataUrl) {
     img.crossOrigin = "anonymous";
     img.onload = async () => {
       try {
-        // Resize to 320x320 max for sub-second mobile inference
         const c = document.createElement("canvas");
         c.width = 320;
         c.height = 320;
@@ -89,7 +94,7 @@ window.openFaceIdEnroll = async function(onComplete) {
   let stepIdx = 0;
 
   const statusTxt = el("div", { style:"font-weight:700;font-size:1rem;margin:10px 0;color:var(--acc);text-align:center;" },
-    isTe ? "⏳ ఫేస్ స్కానర్ సిద్ధమవుతోంది..." : "⏳ Starting Face ID..."
+    isTe ? "⏳ కెమెరా & ఫేస్ AI లోడ్ అవుతోంది..." : "⏳ Opening camera & Face AI..."
   );
 
   const ringWrap = el("div", {
@@ -113,18 +118,25 @@ window.openFaceIdEnroll = async function(onComplete) {
     el("button", { class:"btn btn-out", onclick:() => { cleanup(); closeModal(); } }, t("cancel"))
   ]);
 
-  const ready = await ensureFaceModels();
-  if (!ready || !active) {
-    statusTxt.textContent = "Internet required once to load Face ID AI.";
-    return;
-  }
+  // Start camera AND download models in parallel so the video feed shows immediately
+  const camPromise = navigator.mediaDevices.getUserMedia({
+    video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 320 } }
+  });
+  const modelPromise = ensureFaceModels();
 
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 320 } } });
+    camStream = await camPromise;
+    if (!active) { cleanup(); return; }
     vid.srcObject = camStream;
     await vid.play();
   } catch (e) {
-    statusTxt.textContent = "Camera permission denied.";
+    statusTxt.textContent = "Camera permission denied or unavailable.";
+    return;
+  }
+
+  const ready = await modelPromise;
+  if (!ready || !active) {
+    statusTxt.textContent = "Failed to load Face AI. Check internet & try again.";
     return;
   }
 
@@ -132,7 +144,7 @@ window.openFaceIdEnroll = async function(onComplete) {
 
   const loop = async () => {
     if (!active) return;
-    if (vid.readyState === 4) {
+    if (vid.readyState >= 2) {
       const det = await window.faceapi
         .detectSingleFace(vid, getDetectorOptions())
         .withFaceLandmarks(true)
@@ -148,9 +160,9 @@ window.openFaceIdEnroll = async function(onComplete) {
         const yaw = (noseX - eyeMid) / eyeDist;
 
         let matchedPose = false;
-        if (stepIdx === 0 && Math.abs(yaw) < 0.14) matchedPose = true;
-        else if (stepIdx === 1 && yaw < -0.14) matchedPose = true;
-        else if (stepIdx === 2 && yaw > 0.14) matchedPose = true;
+        if (stepIdx === 0 && Math.abs(yaw) < 0.15) matchedPose = true;
+        else if (stepIdx === 1 && yaw < -0.13) matchedPose = true;
+        else if (stepIdx === 2 && yaw > 0.13) matchedPose = true;
 
         if (matchedPose) {
           capturedDescriptors.push(Array.from(det.descriptor));
@@ -173,7 +185,7 @@ window.openFaceIdEnroll = async function(onComplete) {
             return;
           } else {
             statusTxt.textContent = steps[stepIdx];
-            await new Promise(r => setTimeout(r, 450));
+            await new Promise(r => setTimeout(r, 400));
           }
         }
       }
