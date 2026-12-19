@@ -1,25 +1,9 @@
-// voice.js — Telugu Voice Assistant & Bilingual Auto-Translator for Shop Debt Ledger
+// voice.js — Adaptive Telugu Voice & Bilingual Auto-Translator (Android & iPhone)
 
-const GEMINI_KEY_STORAGE = "sdl_gemini_key";
-let mediaRecorder = null;
-let audioChunks = [];
-let isRecording = false;
+let activeRec = null;
+let activeBtn = null;
 
-window.getGeminiKey = function() {
-  try {
-    return localStorage.getItem(GEMINI_KEY_STORAGE) || "";
-  } catch (e) {
-    return "";
-  }
-};
-
-window.setGeminiKey = function(key) {
-  try {
-    if (key && key.trim()) localStorage.setItem(GEMINI_KEY_STORAGE, key.trim());
-    else localStorage.removeItem(GEMINI_KEY_STORAGE);
-  } catch (e) {}
-};
-
+// 1. Display Helper: Shows Telugu or English dynamically for ANY object
 window.disp = function(obj, field = "name") {
   if (!obj) return "";
   const isTe = state.settings.lang === "te";
@@ -27,53 +11,123 @@ window.disp = function(obj, field = "name") {
   return obj[field + "_en"] || obj[field] || obj[field + "_te"] || "";
 };
 
+// 2. Free Bilingual Auto-Translator (Works for any new Telugu or English words)
 window.bilingualize = async function(text) {
-  if (!text || !text.trim()) return { en: "", te: "" };
-  const key = window.getGeminiKey();
-  if (!key) return { en: text.trim(), te: text.trim() };
+  const clean = (text || "").trim();
+  if (!clean) return { en: "", te: "" };
+
+  const hasTelugu = /[\u0C00-\u0C7F]/.test(clean);
+  const sl = hasTelugu ? "te" : "en";
+  const tl = hasTelugu ? "en" : "te";
 
   try {
-    const prompt = `Transliterate/translate this Indian shop ledger text (name, village, or grocery items) into BOTH English and Telugu script. Keep numbers unchanged.
-Text: "${text.trim()}"
-Return ONLY raw JSON: {"en": "...", "te": "..."}`;
-
-    const res = await fetch(
-      `https://googleapis.com{key}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-      }
-    );
+    const url = `https://googleapis.com{sl}&tl=${tl}&dt=t&q=${encodeURIComponent(clean)}`;
+    const res = await fetch(url);
     const data = await res.json();
-    const raw = data.candidates[0].content.parts[0].text.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(raw);
-    return { en: parsed.en || text.trim(), te: parsed.te || text.trim() };
+    const translated = (data[0] || []).map(part => part[0]).join("").trim() || clean;
+    return hasTelugu ? { en: translated, te: clean } : { en: clean, te: translated };
   } catch (e) {
-    return { en: text.trim(), te: text.trim() };
+    return { en: clean, te: clean };
   }
 };
 
+// 3. Convert Spoken Telugu Number Words into Digits for Auto-Summing
+window.normalizeTeluguNumbers = function(text) {
+  let out = " " + text + " ";
+  const replacements = [
+    [/తొమ్మిది వందల|తొమ్మిది వందలు/g, "900"],
+    [/ఎనిమిది వందల|ఎనిమిది వందలు/g, "800"],
+    [/ఏడు వందల|ఏడు వందలు/g, "700"],
+    [/ఆరు వందల|ఆరు వందలు/g, "600"],
+    [/ఐదు వందల|ఐదు వందలు/g, "500"],
+    [/నాలుగు వందల|నాలుగు వందలు/g, "400"],
+    [/మూడు వందల|మూడు వందలు/g, "300"],
+    [/రెండు వందల|రెండు వందలు/g, "200"],
+    [/వెయ్యి|ఒక వెయ్యి/g, "1000"],
+    [/వంద|నూరు/g, "100"],
+    [/తొంభై/g, "90"], [/ఎనభై/g, "80"], [/డెబ్భై/g, "70"], [/అరవై/g, "60"],
+    [/యాభై/g, "50"], [/నలభై/g, "40"], [/ముప్పై/g, "30"], [/ఇరవై/g, "20"],
+    [/పదిహేను/g, "15"], [/పది/g, "10"], [/ఐదు/g, "5"]
+  ];
+  for (const [regex, num] of replacements) {
+    out = out.replace(regex, " " + num + " ");
+  }
+  return out.replace(/\s+/g, " ").trim();
+};
+
+// 4. Smart Fuzzy Similarity (Adapts to slight spelling/accent differences)
+function similarityScore(a, b) {
+  a = (a || "").toLowerCase().trim();
+  b = (b || "").toLowerCase().trim();
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.includes(b) || b.includes(a)) return 0.88;
+
+  const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + cost
+      );
+    }
+  }
+  return 1 - matrix[a.length][b.length] / Math.max(a.length, b.length);
+}
+
+// Find closest member using saved Telugu/English names + learned voice aliases
+window.findBestMemberMatch = async function(spoken) {
+  const b = await window.bilingualize(spoken);
+  const candidates = [spoken, b.en, b.te].filter(Boolean);
+  let bestMem = null;
+  let bestScore = 0;
+
+  for (const m of state.members) {
+    const names = [m.name, m.name_en, m.name_te, ...(m.voiceAliases || [])].filter(Boolean);
+    for (const c of candidates) {
+      for (const n of names) {
+        const sc = similarityScore(c, n);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestMem = m;
+        }
+      }
+    }
+  }
+  return bestScore >= 0.68 ? bestMem : null;
+};
+// Auto-fill price from saved Rates if an item is spoken without a number
+window.enrichItemWithSavedRate = function(itemPhrase) {
+  if (/\d/.test(itemPhrase)) return itemPhrase;
+  const clean = itemPhrase.toLowerCase().trim();
+  const rate = state.rates.find(r =>
+    [r.name, r.name_en, r.name_te].filter(Boolean).some(n => similarityScore(clean, n) >= 0.78)
+  );
+  return rate ? `${itemPhrase} ${rate.price}` : itemPhrase;
+};
+
+// 5. One-Click Backfill for Existing Old Names in Google Drive
 window.translateAllExistingData = async function() {
-  const key = window.getGeminiKey();
-  if (!key) return skyBanner("Please save your Gemini API Key in Settings first.");
   skyBanner(state.settings.lang === "te" ? "⏳ పాత పేర్లను తెలుగు/ఇంగ్లీషులోకి మారుస్తోంది..." : "⏳ Translating existing names to Telugu & English...");
 
   for (const f of state.families) {
-    if (!f.name_te || !f.name_en) { const b = await window.bilingualize(f.name); f.name_en = b.en; f.name_te = b.te; }
-    if (!f.village_te || !f.village_en) { const b = await window.bilingualize(f.village); f.village_en = b.en; f.village_te = b.te; }
+    if (!f.name_te || !f.name_en || f.name_te === f.name_en) { const b = await window.bilingualize(f.name); f.name_en = b.en; f.name_te = b.te; }
+    if (!f.village_te || !f.village_en || f.village_te === f.village_en) { const b = await window.bilingualize(f.village); f.village_en = b.en; f.village_te = b.te; }
   }
   for (const m of state.members) {
-    if (!m.name_te || !m.name_en) { const b = await window.bilingualize(m.name); m.name_en = b.en; m.name_te = b.te; }
+    if (!m.name_te || !m.name_en || m.name_te === m.name_en) { const b = await window.bilingualize(m.name); m.name_en = b.en; m.name_te = b.te; }
   }
   for (const r of state.rates) {
-    if (!r.name_te || !r.name_en) { const b = await window.bilingualize(r.name); r.name_en = b.en; r.name_te = b.te; }
+    if (!r.name_te || !r.name_en || r.name_te === r.name_en) { const b = await window.bilingualize(r.name); r.name_en = b.en; r.name_te = b.te; }
   }
   for (const o of state.oos) {
-    if (!o.name_te || !o.name_en) { const b = await window.bilingualize(o.name); o.name_en = b.en; o.name_te = b.te; }
+    if (!o.name_te || !o.name_en || o.name_te === o.name_en) { const b = await window.bilingualize(o.name); o.name_en = b.en; o.name_te = b.te; }
   }
   for (const tx of state.txs) {
-    if (tx.note && (!tx.note_te || !tx.note_en)) { const b = await window.bilingualize(tx.note); tx.note_en = b.en; tx.note_te = b.te; }
+    if (tx.note && (!tx.note_te || !tx.note_en || tx.note_te === tx.note_en)) { const b = await window.bilingualize(tx.note); tx.note_en = b.en; tx.note_te = b.te; }
   }
 
   await saveDrive();
@@ -81,6 +135,53 @@ window.translateAllExistingData = async function() {
   skyBanner(state.settings.lang === "te" ? "✅ అన్ని పాత పేర్లు రెండు భాషల్లోకి మార్చబడ్డాయి!" : "✅ All existing names & notes translated!");
 };
 
+// 6. Dedicated Speech Recognition Helper (Accepts any new Telugu words)
+window.listenSpeech = function(btn, onTextReady, forceLang) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return skyBanner("Speech recognition not supported on this browser.");
+
+  if (activeRec) {
+    try { activeRec.stop(); } catch (e) {}
+    if (activeBtn) activeBtn.classList.remove("listening");
+    const wasSame = activeBtn === btn;
+    activeRec = null;
+    activeBtn = null;
+    if (wasSame) return;
+  }
+
+  const rec = new SR();
+  activeRec = rec;
+  activeBtn = btn;
+
+  const langCode = forceLang || (state.settings.lang === "te" ? "te-IN" : "en-IN");
+  rec.lang = langCode;
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+
+  if (btn) btn.classList.add("listening");
+  skyBanner(langCode === "te-IN" ? "🎙️ తెలుగులో మాట్లాడండి..." : "🎙️ Speak now...");
+
+  rec.onresult = async (e) => {
+    const rawTranscript = e.results[0][0].transcript.trim();
+    const normalized = window.normalizeTeluguNumbers(rawTranscript);
+    document.getElementById("skyBar").style.display = "none";
+    await onTextReady(normalized, rawTranscript);
+  };
+
+  rec.onerror = (err) => {
+    skyBanner(state.settings.lang === "te" ? "మైక్ లోపం: మళ్ళీ ప్రయత్నించండి (" + err.error + ")" : "Mic error: " + err.error);
+  };
+
+  rec.onend = () => {
+    if (btn) btn.classList.remove("listening");
+    activeRec = null;
+    activeBtn = null;
+  };
+
+  try { rec.start(); } catch (e) { skyBanner("Mic busy, tap again."); }
+};
+
+// 7. Floating Global Telugu Voice Assistant Button
 function initFloatingAssistant() {
   if (document.getElementById("globalVoiceBtn")) return;
   const btn = document.createElement("button");
@@ -88,153 +189,55 @@ function initFloatingAssistant() {
   btn.innerHTML = "🎙️";
   btn.title = "Telugu Voice Assistant";
   btn.style.cssText = "position:fixed;bottom:74px;right:16px;z-index:42;width:56px;height:56px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-size:1.5rem;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;";
-  btn.onclick = toggleGlobalVoice;
+  btn.onclick = () => {
+    window.listenSpeech(btn, async (spoken) => {
+      await handleGlobalTeluguCommand(spoken);
+    }, "te-IN");
+  };
   document.body.appendChild(btn);
 }
+async function handleGlobalTeluguCommand(spoken) {
+  const q = spoken.toLowerCase();
 
-async function toggleGlobalVoice() {
-  const key = window.getGeminiKey();
-  if (!key) {
-    return skyBanner(state.settings.lang === "te"
-      ? "సెట్టింగ్స్‌లో Gemini API Key నమోదు చేయండి."
-      : "Add your free Gemini API Key in Settings to enable Telugu voice.");
-  }
+  if (q.includes("హోమ్") || q.includes("home")) { navigate("home"); return speakTeluguReply("హోమ్ పేజీ తెరిచాను."); }
+  if (q.includes("బాకీలు") || q.includes("debt")) { navigate("debt"); return speakTeluguReply("బాకీల జాబితా తెరిచాను."); }
+  if (q.includes("ధరలు") || q.includes("rates")) { navigate("rates"); return speakTeluguReply("ధరల జాబితా తెరిచాను."); }
+  if (q.includes("స్టాక్") || q.includes("stock")) { navigate("oos"); return speakTeluguReply("స్టాక్ లేని వస్తువులు తెరిచాను."); }
+  if (q.includes("చరిత్ర") || q.includes("history")) { navigate("history"); return speakTeluguReply("చరిత్ర తెరిచాను."); }
 
-  const btn = document.getElementById("globalVoiceBtn");
-  if (isRecording && mediaRecorder) {
-    mediaRecorder.stop();
-    isRecording = false;
-    btn.classList.remove("listening");
-    btn.innerHTML = "⏳";
-    return;
-  }
+  const matched = await window.findBestMemberMatch(spoken);
 
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
-    mediaRecorder = new MediaRecorder(stream, { mimeType });
-    audioChunks = [];
-
-    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
-    mediaRecorder.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop());
-      const blob = new Blob(audioChunks, { type: mimeType });
-      await processVoiceAudio(blob, mimeType);
-      btn.innerHTML = "🎙️";
-    };
-
-    mediaRecorder.start();
-    isRecording = true;
-    btn.classList.add("listening");
-    btn.innerHTML = "⏹️";
-    skyBanner(state.settings.lang === "te" ? "🎙️ మాట్లాడండి... పూర్తయ్యాక మళ్ళీ నొక్కండి" : "🎙️ Speak in Telugu... Tap stop when done");
-  } catch (e) {
-    skyBanner("Microphone permission denied: " + e.message);
-  }
-}
-
-async function processVoiceAudio(blob, mimeType) {
-  const reader = new FileReader();
-  reader.readAsDataURL(blob);
-  reader.onloadend = async () => {
-    try {
-      const base64Audio = reader.result.split(",")[1];
-      const memberCatalog = state.members.map(m => {
-        const f = state.families.find(x => x.id === m.famId) || {};
-        return `ID:${m.id} | EN:${m.name_en || m.name} | TE:${m.name_te || m.name} | Village:${f.village_te || f.village || ""}`;
-      }).join("\n");
-
-      const prompt = `You are a Telugu voice assistant for a shop debt ledger app used by an elderly Telugu-speaking shopkeeper.
-Listen to the Telugu audio command. Match the spoken person to this member list if applicable:
-${memberCatalog}
-
-Understand intents like:
-- Checking someone's debt / balance / history ("రాజు బాకీ ఎంత", "వెంకట్ వివరాలు చూపించు", "రవి ఎంత కట్టాడు") -> action: "view_member"
-- Adding payment ("రాజు 500 కట్టాడు") -> action: "add_payment"
-- Adding debt/items ("రాజు బియ్యం 200 అప్పు") -> action: "add_debt"
-- Opening screens ("బాకీలు చూపించు", "ధరలు", "స్టాక్ లేదు", "చరిత్ర", "హోమ్") -> action: "navigate"
-
-Return ONLY a raw JSON object:
-{
-  "action": "view_member" | "add_payment" | "add_debt" | "navigate" | "unknown",
-  "memberId": "matched ID or null",
-  "screen": "home" | "debt" | "everyone" | "rates" | "oos" | "history" | null,
-  "amount": number or 0,
-  "items_te": "extracted items/note in Telugu if any",
-  "items_en": "extracted items/note in English if any",
-  "reply_te": "Clear, respectful spoken answer in Telugu"
-}`;
-
-      const res = await fetch(
-        `https://googleapis.com{window.getGeminiKey()}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType, data: base64Audio } }
-              ]
-            }]
-          })
-        }
-      );
-
-      const data = await res.json();
-      const raw = data.candidates[0].content.parts[0].text.replace(/```json|```/g, "").trim();
-      const cmd = JSON.parse(raw);
-      await executeVoiceCmd(cmd);
-    } catch (err) {
-      speakTeluguReply("క్షమించండి, మళ్ళీ స్పష్టంగా చెప్పండి.");
+  if (!matched) {
+    if (state.members.length > 0) {
+      const sel = el("select", { style:"margin:8px 0;" }, state.members.map(m => el("option", { value:m.id }, dText(m, "name"))));
+      showModal([
+        el("h3", { style:"margin-top:0;" }, state.settings.lang === "te" ? `🎙️ "${spoken}" ఎవరు?` : `🎙️ Who is "${spoken}"?`),
+        el("div", { class:"dash-sub" }, state.settings.lang === "te" ? "ఈ పేరును సభ్యుడికి జత చేస్తే తర్వాత సులభంగా గుర్తుపడుతుంది:" : "Link this spoken word to a member so it remembers next time:"),
+        sel,
+        el("div", { class:"grid2" }, [
+          el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")),
+          el("button", { class:"btn btn-grn", onclick:async () => {
+            const target = state.members.find(x => x.id === sel.value);
+            if (target) {
+              target.voiceAliases = Array.from(new Set([...(target.voiceAliases || []), spoken]));
+              await saveDrive();
+              closeModal();
+              navigate("mem", target.id);
+              speakTeluguReply(`${target.name_te || target.name} పేరుకు జత చేశాను.`);
+            }
+          } }, t("save"))
+        ])
+      ]);
     }
-  };
-}
-
-async function executeVoiceCmd(cmd) {
-  if (cmd.action === "navigate" && cmd.screen) {
-    navigate(cmd.screen);
-    speakTeluguReply(cmd.reply_te);
-    return;
+    return speakTeluguReply(`"${spoken}" పేరు జాబితాలో దొరకలేదు.`);
   }
 
-  if (!cmd.memberId) {
-    speakTeluguReply(cmd.reply_te || "ఆ పేరు జాబితాలో దొరకలేదు. మళ్ళీ చెప్పండి.");
-    return;
-  }
-
-  const mem = state.members.find(m => m.id === cmd.memberId);
-  if (!mem) return;
-
-  if (cmd.action === "view_member") {
-    navigate("mem", mem.id);
-    const totalDebt = state.txs.filter(x => x.memId === mem.id && x.type === "debt").reduce((s, x) => s + +x.amt, 0);
-    const totalPaid = state.txs.filter(x => x.memId === mem.id && x.type === "pay").reduce((s, x) => s + +x.amt, 0);
-    const rem = totalDebt - totalPaid;
-    const mName = mem.name_te || mem.name;
-    const summary = `${mName} మొత్తం అప్పు ${totalDebt} రూపాయలు. కట్టింది ${totalPaid} రూపాయలు. ఇంకా ${rem} రూపాయలు బాకీ ఉంది.`;
-    speakTeluguReply(summary);
-  } else if (cmd.action === "add_payment" && cmd.amount > 0) {
-    if (!requireDrive()) return;
-    state.txs.push({
-      id: "t_" + Date.now(), memId: mem.id, type: "pay", amt: cmd.amount,
-      note: cmd.items_te || "నగదు చెల్లింపు", note_te: cmd.items_te || "నగదు చెల్లింపు", note_en: cmd.items_en || "Cash payment",
-      photo: "", driveId: "", ts: new Date().toISOString()
-    });
-    await saveDrive();
-    navigate("mem", mem.id);
-    speakTeluguReply(cmd.reply_te);
-  } else if (cmd.action === "add_debt" && cmd.amount > 0) {
-    if (!requireDrive()) return;
-    state.txs.push({
-      id: "t_" + Date.now(), memId: mem.id, type: "debt", amt: cmd.amount,
-      note: cmd.items_te || "", note_te: cmd.items_te || "", note_en: cmd.items_en || "",
-      photo: "", driveId: "", ts: new Date().toISOString()
-    });
-    await saveDrive();
-    navigate("mem", mem.id);
-    speakTeluguReply(cmd.reply_te);
-  }
+  navigate("mem", matched.id);
+  const totalDebt = state.txs.filter(x => x.memId === matched.id && x.type === "debt").reduce((s, x) => s + +x.amt, 0);
+  const totalPaid = state.txs.filter(x => x.memId === matched.id && x.type === "pay").reduce((s, x) => s + +x.amt, 0);
+  const rem = totalDebt - totalPaid;
+  const mName = matched.name_te || matched.name;
+  speakTeluguReply(`${mName} మొత్తం అప్పు ${totalDebt} రూపాయలు. కట్టింది ${totalPaid} రూపాయలు. ఇంకా ${rem} రూపాయలు బాకీ ఉంది.`);
 }
 
 function speakTeluguReply(text) {
