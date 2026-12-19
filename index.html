@@ -16,16 +16,18 @@
     header { position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between; padding:12px 14px; background:var(--card); backdrop-filter:blur(12px); border-bottom:1px solid var(--bdr); }
     header h1 { margin:0; font-size:1.1rem; }
     .icon-btn { background:transparent; border:1px solid var(--bdr); color:var(--txt); border-radius:10px; padding:8px 11px; font-size:1.05rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:5px; }
-    main { padding:14px 14px 86px; max-width:540px; margin:0 auto; }
+    main { padding:14px 14px 96px; max-width:540px; margin:0 auto; }
     .card { background:var(--card); backdrop-filter:blur(10px); border:1px solid var(--bdr); border-radius:16px; padding:16px; margin-bottom:12px; }
     .dash-card { display:flex; align-items:center; justify-content:space-between; padding:18px; cursor:pointer; }
     .dash-title { font-size:1.08rem; font-weight:700; }
     .dash-sub { font-size:.82rem; color:var(--mut); margin-top:4px; }
-    .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:100%; padding:12px 14px; border:none; border-radius:12px; font-size:.95rem; font-weight:600; cursor:pointer; color:#fff; background:var(--acc); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:100%; padding:12px 14px; border:none; border-radius:12px; font-size:.95rem; font-weight:600; cursor:pointer; color:#fff; background:var(--acc); transition:opacity .15s; }
+    .btn:disabled { opacity:0.42; cursor:not-allowed; pointer-events:none; }
     .btn-red { background:var(--red); }
     .btn-grn { background:var(--grn); }
     .btn-out { background:transparent; border:1px solid var(--bdr); color:var(--txt); }
     .btn-sm { padding:6px 10px; font-size:.78rem; width:auto; border-radius:9px; }
+    .btn-compact { padding:9px 10px; font-size:.86rem; border-radius:10px; }
     .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
     .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
     .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:.7rem; font-weight:600; background:rgba(148,163,184,.2); margin-right:4px; }
@@ -44,10 +46,12 @@
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:60; display:none; align-items:center; justify-content:center; padding:16px; }
     .modal-bg.show { display:flex; }
     .modal-box { width:100%; max-width:440px; max-height:88vh; overflow-y:auto; background:var(--bg); border:1px solid var(--bdr); border-radius:18px; padding:18px; }
-    .thumb { width:46px; height:46px; border-radius:10px; object-fit:cover; border:1px solid var(--bdr); cursor:pointer; }
-    .avatar-ph { width:46px; height:46px; border-radius:10px; border:1px solid var(--bdr); display:flex; align-items:center; justify-content:center; }
+    .thumb { width:46px; height:46px; border-radius:10px; object-fit:cover; border:1px solid var(--bdr); cursor:pointer; flex-shrink:0; }
+    .profile-thumb { width:54px; height:54px; border-radius:12px; object-fit:cover; border:1px solid var(--bdr); cursor:pointer; flex-shrink:0; }
+    .avatar-ph { width:46px; height:46px; border-radius:10px; border:1px solid var(--bdr); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .profile-ph { width:54px; height:54px; border-radius:12px; border:1px solid var(--bdr); display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; }
     video { width:100%; border-radius:12px; background:#000; }
-    .sky-bar { position:fixed; bottom:72px; left:12px; right:12px; max-width:516px; margin:0 auto; z-index:45; background:var(--bg); border:1px solid var(--acc); border-radius:14px; padding:12px 14px; display:none; }
+    .sky-bar { position:fixed; bottom:74px; left:12px; right:78px; max-width:450px; margin:0 auto; z-index:45; background:var(--bg); border:1px solid var(--acc); border-radius:14px; padding:12px 14px; display:none; }
   </style>
 </head>
 <body>
@@ -90,7 +94,6 @@
   <div id="modalBg" class="modal-bg">
     <div id="modalBox" class="modal-box"></div>
   </div>
-
 <script>
 const L = {
   en: {
@@ -102,10 +105,10 @@ const L = {
     remDebt:"Remaining Debt", addDebt:"Add Debt", recPay:"Record Payment",
     amt:"Total Price (₹)", payAmt:"Payment Amount (₹)", itemsList:"Items List",
     itemsPh:"Tap mic to dictate items (e.g. Rice 100, Oil 150)...", noteOpt:"Note (Optional)",
-    photoOpt:"Item Photo (Optional)", save:"Save", cancel:"Cancel", confirm:"Confirm",
+    photoOpt:"Item Photo (Optional)", save:"Save", saving:"Saving...", cancel:"Cancel", confirm:"Confirm",
     addMem:"Add Member", editMem:"Edit", memName:"Member Name", vilName:"Village Name",
-    famName:"Family Name", phoneOpt:"Phone Number (Optional)", capFace:"Capture Face Photo (Optional)",
-    remPhoto:"Remove Face Photo", saveMem:"Save Member", dupAlert:"entries listed with matching details — select profile:",
+    famName:"Family Name", phoneOpt:"Phone Number (Optional)", capFace:"Capture Face Photo (Up to 3 Angles)",
+    remPhoto:"Remove Photo & Angles", saveMem:"Save Member", dupAlert:"entries listed with matching details — select profile:",
     noMatch:"Face not matched in directory.", addItem:"Add Item", itemName:"Item Name", price:"Price (₹)",
     unitOpt:"Unit (Optional)", editPrice:"Edit", confPrice:"Confirm Price Change", confMsg:"Update price from",
     to:"to", qtyOpt:"Quantity (Optional)", del:"Delete", edit:"Edit", delConfirm:"Delete this entry permanently?",
@@ -117,7 +120,9 @@ const L = {
     clientId:"Google Apps Script Web App URL", connDrive:"Connect Google Drive",
     driveOk:"Connected to Google Drive (Shop_Debt_Ledger_Data)",
     driveReq:"Paste your Google Apps Script Web App URL once — all data & photos stay in your Gmail Drive.",
-    flip:"Switch Camera", snap:"Capture", voiceHint:"Tap mic beside name to speak items & auto-sum total"
+    flip:"Switch Camera", snap:"Capture", voiceHint:"Tap mic beside name to speak items & auto-sum total",
+    faceReading:"Reading face angles...", faceAdded:"Face angle saved", faceNotFound:"No clear face found in photo — try better lighting",
+    anglesCount:"Face angles saved", noFaceCam:"No clear face detected. Try again in better light."
   },
   te: {
     appTitle:"షాప్ బాకీ ఖాతా", menu:"మెనూ", home:"హోమ్", debt:"బాకీలు", everyone:"అందరి వివరాలు",
@@ -128,9 +133,9 @@ const L = {
     remDebt:"మిగిలిన బాకీ", addDebt:"బాకీ రాయి", recPay:"చెల్లింపు నమోదు",
     amt:"మొత్తం ధర (₹)", payAmt:"చెల్లింపు మొత్తం (₹)", itemsList:"వస్తువుల జాబితా",
     itemsPh:"మైక్ నొక్కి చెప్పండి (ఉదా: బియ్యం 100, నూనె 150)...", noteOpt:"వివరాలు (ఐచ్ఛికం)",
-    photoOpt:"వస్తువుల ఫోటో (ఐచ్ఛికం)", save:"సేవ్ చేయి", cancel:"రద్దు", confirm:"నిర్ధారించు",
+    photoOpt:"వస్తువుల ఫోటో (ఐచ్ఛికం)", save:"సేవ్ చేయి", saving:"సేవ్ అవుతోంది...", cancel:"రద్దు", confirm:"నిర్ధారించు",
     addMem:"సభ్యుడిని చేర్చు", editMem:"సవరించు", memName:"సభ్యుడి పేరు", vilName:"గ్రామం పేరు",
-    famName:"కుటుంబం పేరు", phoneOpt:"ఫోన్ నంబర్ (ఐచ్ఛికం)", capFace:"ముఖం ఫోటో తీయండి (ఐచ్ఛికం)",
+    famName:"కుటుంబం పేరు", phoneOpt:"ఫోన్ నంబర్ (ఐచ్ఛికం)", capFace:"ముఖం ఫోటో తీయండి (3 కోణాల వరకు)",
     remPhoto:"ఫోటో తొలగించు", saveMem:"వివరాలు సేవ్ చేయి", dupAlert:"ఒకే విధమైన ఎంట్రీలు నమోదయ్యాయి — ఎంచుకోండి:",
     noMatch:"ముఖం జాబితాలో కనుగొనబడలేదు.", addItem:"కొత్త వస్తువు చేర్చు", itemName:"వస్తువు పేరు",
     price:"ధర (₹)", unitOpt:"యూనిట్ (ఐచ్ఛికం)", editPrice:"మార్చు", confPrice:"ధర మార్పు నిర్ధారణ",
@@ -143,7 +148,9 @@ const L = {
     clientId:"Google Apps Script Web App URL", connDrive:"గూగుల్ డ్రైవ్ కనెక్ట్ చేయి",
     driveOk:"గూగుల్ డ్రైవ్ కనెక్ట్ అయింది (Shop_Debt_Ledger_Data)",
     driveReq:"ఒక్కసారి మీ Google Apps Script URL నమోదు చేయండి — అన్ని వివరాలు మీ గూగుల్ డ్రైవ్‌లో సేవ్ అవుతాయి.",
-    flip:"కెమెరా మార్చు", snap:"ఫోటో తీయి", voiceHint:"వస్తువులు చెప్పడానికి పేరు పక్కన మైక్ నొక్కండి"
+    flip:"కెమెరా మార్చు", snap:"ఫోటో తీయి", voiceHint:"వస్తువులు చెప్పడానికి పేరు పక్కన మైక్ నొక్కండి",
+    faceReading:"ముఖం వివరాలు సేకరిస్తోంది...", faceAdded:"ముఖం కోణం సేవ్ అయింది", faceNotFound:"ఫోటోలో ముఖం స్పష్టంగా లేదు — వెలుతురులో తీయండి",
+    anglesCount:"సేవ్ అయిన ముఖం కోణాలు", noFaceCam:"ముఖం స్పష్టంగా కనిపించలేదు. మళ్ళీ ప్రయత్నించండి."
   }
 };
 const state = {
@@ -151,16 +158,35 @@ const state = {
   settings:{ lang:"en", theme:"dark", bgColor:"", bgImage:"", ov:0.65, textColor:"", clientId:"" },
   families:[], members:[], txs:[], rates:[], oos:[]
 };
-let driveConnected = false, stream = null, facing = "user", rec = null;
+let driveConnected = false, stream = null, facing = "user", rec = null, isSaving = false;
 let pendingOtp = "", otpExpiry = 0, clientIdUnlocked = false;
 
 const t = k => (L[state.settings.lang] && L[state.settings.lang][k]) || L.en[k] || k;
+const dText = (obj, f = "name") => (typeof window.disp === "function") ? window.disp(obj, f) : ((obj && obj[f]) || "");
+const biText = async (txt) => (typeof window.bilingualize === "function") ? await window.bilingualize(txt) : { en: txt, te: txt };
 
+async function runSingleSave(btn, asyncFn) {
+  if (isSaving || btn.disabled) return;
+  isSaving = true;
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "⏳ " + t("saving");
+  try {
+    await asyncFn();
+  } finally {
+    isSaving = false;
+    if (document.body.contains(btn)) {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+}
 function el(tag, attrs, kids) {
   const n = document.createElement(tag);
   if (attrs) Object.keys(attrs).forEach(k => {
     if (k === "class") n.className = attrs[k];
     else if (k === "style") n.style.cssText = attrs[k];
+    else if (k === "disabled") n.disabled = !!attrs[k];
     else if (k.startsWith("on")) n[k] = attrs[k];
     else n.setAttribute(k, attrs[k]);
   });
@@ -184,6 +210,7 @@ function saveClientId(url) {
     else localStorage.removeItem("sdl_gas_url");
   } catch (e) {}
 }
+
 function applyTheme() {
   const r = document.documentElement, dk = state.settings.theme === "dark";
   r.style.setProperty("--bg", state.settings.bgColor || (dk ? "#0f172a" : "#f1f5f9"));
@@ -207,6 +234,7 @@ function navigate(v, param, skipPush) {
   toggleDrawer(false);
   render();
 }
+
 function goBack() {
   if (state.navStack.length) {
     const prev = state.navStack.pop();
@@ -222,8 +250,14 @@ function goBack() {
 
 const memBal = mid => state.txs.filter(x => x.memId === mid).reduce((s, x) => s + (x.type === "debt" ? +x.amt : -x.amt), 0);
 const famBal = fid => state.members.filter(m => m.famId === fid).reduce((s, m) => s + memBal(m.id), 0);
-const vilBal = vk => state.families.filter(f => f.village.toLowerCase() === vk).reduce((s, f) => s + famBal(f.id), 0);
+const vilBal = vk => state.families.filter(f => (f.village_en || f.village || "").toLowerCase() === vk).reduce((s, f) => s + famBal(f.id), 0);
 const totBal = () => state.members.reduce((s, m) => s + memBal(m.id), 0);
+
+function matchQuery(obj, q, field = "name") {
+  if (!q) return true;
+  const vals = [obj[field], obj[field + "_en"], obj[field + "_te"]].filter(Boolean).map(v => v.toLowerCase());
+  return vals.some(v => v.includes(q));
+}
 
 function render() {
   document.getElementById("appTitle").textContent = t("appTitle");
@@ -258,15 +292,17 @@ function render() {
 function renderHome(m) {
   if (!state.settings.clientId) {
     const urlIn = el("input", { type:"url", placeholder:t("clientId") });
+    const connBtn = el("button", { class:"btn", disabled:true, onclick:async () => {
+      const val = urlIn.value.trim();
+      if (!val.startsWith("https://")) return;
+      saveClientId(val);
+      await connectDrive();
+    } }, "☁️ " + t("connDrive"));
+    urlIn.oninput = () => { connBtn.disabled = !urlIn.value.trim().startsWith("https://"); };
     m.appendChild(el("div", { class:"card", style:"border-color:var(--acc);" }, [
       el("div", { class:"dash-sub", style:"margin-bottom:10px;color:var(--txt);" }, "☁️ " + t("driveReq")),
       urlIn,
-      el("button", { class:"btn", onclick:async () => {
-        const val = urlIn.value.trim();
-        if (!val.startsWith("https://")) return alert("Paste the full https:// Web App URL from Apps Script.");
-        saveClientId(val);
-        await connectDrive();
-      } }, "☁️ " + t("connDrive"))
+      connBtn
     ]));
   }
   m.appendChild(el("div", { class:"card", style:"text-align:center;padding:20px;" }, [
@@ -292,15 +328,55 @@ function renderAddItems(m) {
   const preMem = state.memId ? state.members.find(x => x.id === state.memId) : null;
   const dl = el("datalist", { id:"memDl" }, state.members.map(x => {
     const f = state.families.find(y => y.id === x.famId) || { name:"", village:"" };
-    return el("option", { value:x.name }, f.name + " • " + f.village);
+    return el("option", { value:dText(x, "name") }, dText(f, "name") + " • " + dText(f, "village"));
   }));
-  const nameIn = el("input", { id:"aiMemName", list:"memDl", placeholder:t("memName"), value:preMem ? preMem.name : "", style:"margin:0;" });
+  const nameIn = el("input", { id:"aiMemName", list:"memDl", placeholder:t("memName"), value:preMem ? dText(preMem, "name") : "", style:"margin:0;" });
   const itemsIn = el("textarea", { id:"aiItemsBox", rows:"4", placeholder:t("itemsPh") });
   const amtIn = el("input", { id:"aiAmtBox", type:"number", placeholder:"0" });
-  const micBtn = el("button", { class:"icon-btn", style:"padding:10px 12px;", title:"Dictate Items", onclick:() => dictateToAddItems(itemsIn, amtIn, nameIn, micBtn) }, "🎙️");
+  const saveBtn = el("button", { class:"btn", disabled:true }, t("save"));
+
+  const validateAddItems = () => {
+    const mn = nameIn.value.trim();
+    const amt = parseFloat(amtIn.value);
+    saveBtn.disabled = !mn || isNaN(amt) || amt <= 0;
+  };
+  nameIn.oninput = validateAddItems;
+  amtIn.oninput = validateAddItems;
+  validateAddItems();
+
+  const micBtn = el("button", { class:"icon-btn", style:"padding:10px 12px;", title:"Dictate Items", onclick:() => dictateToAddItems(itemsIn, amtIn, nameIn, micBtn, validateAddItems) }, "🎙️");
   const scanBtn = el("button", { class:"icon-btn", style:"padding:10px 12px;", title:t("scanFace"), onclick:openScan }, "📷");
   const fileIn = el("input", { type:"file", accept:"image/*", capture:"environment" });
   fileIn.onchange = async e => { if (e.target.files[0]) photo = await compress(e.target.files[0], 720, 0.7); };
+
+  saveBtn.onclick = () => runSingleSave(saveBtn, async () => {
+    if (!requireDrive()) return;
+    const mn = nameIn.value.trim(), amt = parseFloat(amtIn.value);
+    if (!mn || isNaN(amt) || amt <= 0) return;
+
+    let mem = state.members.find(x => [x.name, x.name_en, x.name_te].filter(Boolean).some(n => n.toLowerCase() === mn.toLowerCase()));
+    if (!mem) {
+      let gf = state.families.find(f => (f.name_en || f.name) === "General");
+      if (!gf) {
+        gf = { id:"f_gen", name:"General", name_en:"General", name_te:"సాధారణ", village:"Local", village_en:"Local", village_te:"స్థానిక" };
+        state.families.push(gf);
+      }
+      const bName = await biText(mn);
+      mem = { id:"m_"+Date.now(), famId:gf.id, name:mn, name_en:bName.en, name_te:bName.te, phone:"", photo:"", descriptors:[], driveId:"" };
+      state.members.push(mem);
+    }
+    const rawNote = itemsIn.value.trim();
+    const bNote = await biText(rawNote);
+    const driveId = photo ? await driveUpload(photo, "tx_" + Date.now() + ".jpg") : "";
+    state.txs.push({
+      id:"t_"+Date.now(), memId:mem.id, type:"debt", amt,
+      note:rawNote, note_en:bNote.en, note_te:bNote.te,
+      photo, driveId, ts:new Date().toISOString()
+    });
+    await saveDrive();
+    navigate("mem", mem.id);
+  });
+
   m.appendChild(el("h2", { style:"margin:4px 0 12px;font-size:1.1rem;" }, "➕ " + t("addItems")));
   m.appendChild(dl);
   m.appendChild(el("div", { class:"card" }, [
@@ -315,23 +391,7 @@ function renderAddItems(m) {
     fileIn,
     el("div", { class:"grid2" }, [
       el("button", { class:"btn btn-out", onclick:goBack }, t("cancel")),
-      el("button", { class:"btn", onclick:async () => {
-        if (!requireDrive()) return;
-        const mn = nameIn.value.trim(), amt = parseFloat(amtIn.value);
-        if (!mn) return skyBanner(t("selMember"));
-        if (!amt || amt <= 0) return;
-        let mem = state.members.find(x => x.name.toLowerCase() === mn.toLowerCase());
-        if (!mem) {
-          let gf = state.families.find(f => f.name === "General");
-          if (!gf) { gf = { id:"f_gen", name:"General", village:"Local" }; state.families.push(gf); }
-          mem = { id:"m_"+Date.now(), famId:gf.id, name:mn, phone:"", photo:"", sig:"", driveId:"" };
-          state.members.push(mem);
-        }
-        const driveId = photo ? await driveUpload(photo, "tx_" + Date.now() + ".jpg") : "";
-        state.txs.push({ id:"t_"+Date.now(), memId:mem.id, type:"debt", amt, note:itemsIn.value.trim(), photo, driveId, ts:new Date().toISOString() });
-        await saveDrive();
-        navigate("mem", mem.id);
-      } }, t("save"))
+      saveBtn
     ])
   ]));
 }
@@ -343,15 +403,15 @@ function renderDebtFolders(m) {
     return;
   }
   const q = state.q.trim().toLowerCase();
-  const vils = [...new Set(state.families.map(f => f.village.toLowerCase()))];
+  const vils = [...new Set(state.families.map(f => (f.village_en || f.village || "").toLowerCase()))];
   vils.forEach(vk => {
-    const gf = state.families.filter(f => f.village.toLowerCase() === vk);
+    const gf = state.families.filter(f => (f.village_en || f.village || "").toLowerCase() === vk);
     const vMems = state.members.filter(x => gf.some(f => f.id === x.famId));
     if (!vMems.length) return;
-    if (q && !gf[0].village.toLowerCase().includes(q) && !vMems.some(x => x.name.toLowerCase().includes(q))) return;
+    if (q && !matchQuery(gf[0], q, "village") && !vMems.some(x => matchQuery(x, q, "name"))) return;
     m.appendChild(el("div", { class:"card dash-card", onclick:() => navigate("villageDebt", vk) }, [
       el("div", null, [
-        el("div", { class:"dash-title" }, "📁 " + gf[0].village),
+        el("div", { class:"dash-title" }, "📁 " + dText(gf[0], "village")),
         el("div", { class:"dash-sub" }, vMems.length + " members")
       ]),
       el("div", { class:"debt-txt" }, "₹" + vilBal(vk).toLocaleString("en-IN"))
@@ -361,21 +421,21 @@ function renderDebtFolders(m) {
 
 function renderVillageDebt(m) {
   const vk = state.selVillage || "";
-  const gf = state.families.filter(f => f.village.toLowerCase() === vk);
+  const gf = state.families.filter(f => (f.village_en || f.village || "").toLowerCase() === vk);
   if (!gf.length) return navigate("debt", null, true);
-  m.appendChild(el("h2", { style:"margin:4px 0 12px;font-size:1.1rem;" }, "📁 " + gf[0].village));
+  m.appendChild(el("h2", { style:"margin:4px 0 12px;font-size:1.1rem;" }, "📁 " + dText(gf[0], "village")));
   const q = state.q.trim().toLowerCase();
   gf.forEach(f => {
-    const fMems = state.members.filter(x => x.famId === f.id && (!q || x.name.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)));
+    const fMems = state.members.filter(x => x.famId === f.id && (!q || matchQuery(x, q, "name") || matchQuery(f, q, "name")));
     if (!fMems.length) return;
     const fCard = el("div", { class:"card" }, [
-      el("div", { class:"row" }, [el("strong", null, "🏠 " + f.name), el("span", { class:"dash-sub" }, "₹" + famBal(f.id).toLocaleString("en-IN"))])
+      el("div", { class:"row" }, [el("strong", null, "🏠 " + dText(f, "name")), el("span", { class:"dash-sub" }, "₹" + famBal(f.id).toLocaleString("en-IN"))])
     ]);
     fMems.forEach(x => {
       fCard.appendChild(el("div", { class:"row", style:"border-top:1px solid var(--bdr);padding-top:8px;margin-top:8px;cursor:pointer;", onclick:() => navigate("mem", x.id) }, [
         el("div", { style:"display:flex;align-items:center;gap:8px;" }, [
-          x.photo ? el("img", { src:x.photo, class:"thumb" }) : el("div", { class:"avatar-ph" }, "👤"),
-          el("div", null, [el("strong", null, x.name), x.phone ? el("div", { class:"dash-sub" }, x.phone) : null])
+          x.photo ? el("img", { src:x.photo, class:"thumb", onclick:e => { e.stopPropagation(); viewImg(x.photo); } }) : el("div", { class:"avatar-ph" }, "👤"),
+          el("div", null, [el("strong", null, dText(x, "name")), x.phone ? el("div", { class:"dash-sub" }, x.phone) : null])
         ]),
         el("span", { class:"debt-txt" }, "₹" + memBal(x.id).toLocaleString("en-IN"))
       ]));
@@ -388,31 +448,38 @@ function renderMemLedger(m) {
   const mem = state.members.find(x => x.id === state.memId);
   if (!mem) return navigate("debt", null, true);
   const fam = state.families.find(f => f.id === mem.famId) || { name:"", village:"" };
-  m.appendChild(el("div", { class:"card" }, [
-    el("div", { class:"row" }, [
-      el("div", null, [
-        el("strong", { style:"font-size:1.1rem;" }, mem.name),
-        el("div", { class:"dash-sub" }, "🏠 " + fam.name + " • 📁 " + fam.village)
+
+  m.appendChild(el("div", { class:"card", style:"padding:14px;" }, [
+    el("div", { style:"display:flex;align-items:center;gap:12px;" }, [
+      mem.photo
+        ? el("img", { src:mem.photo, class:"profile-thumb", title:"Tap to view full photo", onclick:() => viewImg(mem.photo) })
+        : el("div", { class:"profile-ph" }, "👤"),
+      el("div", { style:"flex:1;min-width:0;" }, [
+        el("strong", { style:"font-size:1.08rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" }, dText(mem, "name")),
+        el("div", { class:"dash-sub", style:"margin-top:2px;" }, "📁 " + dText(fam, "village") + " • 🏠 " + dText(fam, "name")),
+        mem.phone ? el("div", { class:"dash-sub", style:"font-size:.76rem;" }, "📞 " + mem.phone) : null
       ]),
-      el("div", { style:"text-align:right;" }, [
-        el("div", { class:"dash-sub" }, t("remDebt")),
-        el("div", { class:"debt-txt", style:"font-size:1.2rem;" }, "₹" + memBal(mem.id).toLocaleString("en-IN"))
+      el("div", { style:"text-align:right;flex-shrink:0;" }, [
+        el("div", { class:"dash-sub", style:"font-size:.74rem;" }, t("remDebt")),
+        el("div", { class:"debt-txt", style:"font-size:1.15rem;" }, "₹" + memBal(mem.id).toLocaleString("en-IN"))
       ])
     ]),
     el("div", { class:"grid2", style:"margin-top:12px;" }, [
-      el("button", { class:"btn btn-red", onclick:() => navigate("addItems", mem.id) }, "+ " + t("addDebt")),
-      el("button", { class:"btn btn-grn", onclick:() => openPayModal(mem.id) }, "✓ " + t("recPay"))
+      el("button", { class:"btn btn-red btn-compact", onclick:() => navigate("addItems", mem.id) }, "+ " + t("addDebt")),
+      el("button", { class:"btn btn-grn btn-compact", onclick:() => openPayModal(mem.id) }, "✓ " + t("recPay"))
     ])
   ]));
+
   const list = state.txs.filter(x => x.memId === mem.id).sort((a,b) => new Date(b.ts) - new Date(a.ts));
   if (!list.length) m.appendChild(el("div", { class:"card dash-sub", style:"text-align:center;" }, t("emptyList")));
   list.forEach(x => {
+    const noteDisp = dText(x, "note");
     m.appendChild(el("div", { class:"card", style:"padding:12px;" }, [
       el("div", { class:"row" }, [
         el("div", null, [
           el("span", { class:"badge" }, x.type === "debt" ? t("debt") : t("recPay")),
           el("div", { class:"dash-sub" }, new Date(x.ts).toLocaleString()),
-          x.note ? el("div", { style:"font-size:.85rem;margin-top:4px;white-space:pre-line;" }, x.note) : null
+          noteDisp ? el("div", { style:"font-size:.85rem;margin-top:4px;white-space:pre-line;" }, noteDisp) : null
         ]),
         el("div", { style:"display:flex;align-items:center;gap:8px;" }, [
           (x.type === "debt" && x.photo) ? el("img", { src:x.photo, class:"thumb", onclick:() => viewImg(x.photo) }) : null,
@@ -442,14 +509,14 @@ function renderEveryoneFolders(m) {
     m.appendChild(el("div", { class:"card dash-sub", style:"text-align:center;" }, t("emptyList")));
     return;
   }
-  const vils = [...new Set(state.families.map(f => f.village.toLowerCase()))];
+  const vils = [...new Set(state.families.map(f => (f.village_en || f.village || "").toLowerCase()))];
   vils.forEach(vk => {
-    const gf = state.families.filter(f => f.village.toLowerCase() === vk);
+    const gf = state.families.filter(f => (f.village_en || f.village || "").toLowerCase() === vk);
     const vMems = state.members.filter(x => gf.some(f => f.id === x.famId));
     if (!vMems.length) return;
     m.appendChild(el("div", { class:"card dash-card", onclick:() => navigate("villageEveryone", vk) }, [
       el("div", null, [
-        el("div", { class:"dash-title" }, "📁 " + gf[0].village),
+        el("div", { class:"dash-title" }, "📁 " + dText(gf[0], "village")),
         el("div", { class:"dash-sub" }, vMems.length + " members")
       ]),
       el("strong", null, "→")
@@ -459,22 +526,22 @@ function renderEveryoneFolders(m) {
 
 function renderVillageEveryone(m) {
   const vk = state.selVillage || "";
-  const gf = state.families.filter(f => f.village.toLowerCase() === vk);
+  const gf = state.families.filter(f => (f.village_en || f.village || "").toLowerCase() === vk);
   if (!gf.length) return navigate("everyone", null, true);
   m.appendChild(el("div", { class:"row", style:"margin-bottom:12px;" }, [
-    el("h2", { style:"margin:0;font-size:1.1rem;" }, "📁 " + gf[0].village),
-    el("button", { class:"btn btn-sm", onclick:() => openMem(null, "", gf[0].village) }, "+ " + t("addMem"))
+    el("h2", { style:"margin:0;font-size:1.1rem;" }, "📁 " + dText(gf[0], "village")),
+    el("button", { class:"btn btn-sm", onclick:() => openMem(null, "", dText(gf[0], "village")) }, "+ " + t("addMem"))
   ]));
   gf.forEach(f => {
     const fMems = state.members.filter(x => x.famId === f.id);
     if (!fMems.length) return;
     const fCard = el("div", { class:"card" }, [
-      el("div", { class:"row" }, [el("strong", null, "🏠 " + f.name), el("span", { class:"dash-sub" }, "₹" + famBal(f.id).toLocaleString("en-IN"))])
+      el("div", { class:"row" }, [el("strong", null, "🏠 " + dText(f, "name")), el("span", { class:"dash-sub" }, "₹" + famBal(f.id).toLocaleString("en-IN"))])
     ]);
     fMems.forEach(x => fCard.appendChild(el("div", { class:"row", style:"border-top:1px solid var(--bdr);padding-top:8px;margin-top:8px;" }, [
-      el("div", { style:"display:flex;align-items:center;gap:8px;cursor:pointer;", onclick:() => navigate("mem", x.id) }, [
-        x.photo ? el("img", { src:x.photo, class:"thumb" }) : el("div", { class:"avatar-ph" }, "👤"),
-        el("div", null, [el("strong", null, x.name), el("div", { class:"debt-txt", style:"font-size:.85rem;" }, "₹" + memBal(x.id).toLocaleString("en-IN")), x.phone ? el("div", { class:"dash-sub" }, x.phone) : null])
+      el("div", { style:"display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;", onclick:() => navigate("mem", x.id) }, [
+        x.photo ? el("img", { src:x.photo, class:"thumb", onclick:e => { e.stopPropagation(); viewImg(x.photo); } }) : el("div", { class:"avatar-ph" }, "👤"),
+        el("div", null, [el("strong", null, dText(x, "name")), el("div", { class:"debt-txt", style:"font-size:.85rem;" }, "₹" + memBal(x.id).toLocaleString("en-IN")), x.phone ? el("div", { class:"dash-sub" }, x.phone) : null])
       ]),
       el("div", { style:"display:flex;gap:5px;" }, [
         el("button", { class:"btn btn-out btn-sm", onclick:() => openMem(x.id) }, t("editMem")),
@@ -492,11 +559,15 @@ function renderRates(m) {
   ]));
   if (!state.rates.length) m.appendChild(el("div", { class:"card dash-sub", style:"text-align:center;" }, t("emptyList")));
   state.rates.forEach(r => m.appendChild(el("div", { class:"card row" }, [
-    el("div", null, [el("strong", null, r.name), el("div", { class:"dash-sub" }, "₹" + r.price + (r.unit ? " / " + r.unit : ""))]),
+    el("div", { style:"display:flex;align-items:center;gap:10px;" }, [
+      r.photo ? el("img", { src:r.photo, class:"thumb", onclick:() => viewImg(r.photo) }) : null,
+      el("div", null, [el("strong", null, dText(r, "name")), el("div", { class:"dash-sub" }, "₹" + r.price + (r.unit ? " / " + r.unit : ""))])
+    ]),
     el("div", { style:"display:flex;gap:5px;" }, [
       el("button", { class:"btn btn-out btn-sm", onclick:() => openEditRate(r.id) }, t("editPrice")),
       el("button", { class:"btn btn-red btn-sm", onclick:() => confirmDel(async () => {
         if (!requireDrive()) return;
+        if (r.driveId) await driveDelete(r.driveId);
         state.rates = state.rates.filter(x => x.id !== r.id);
         await saveDrive();
         render();
@@ -512,9 +583,13 @@ function renderOos(m) {
   ]));
   if (!state.oos.length) m.appendChild(el("div", { class:"card dash-sub", style:"text-align:center;" }, t("emptyList")));
   state.oos.forEach(o => m.appendChild(el("div", { class:"card row" }, [
-    el("div", null, [el("strong", null, o.name), o.qty ? el("div", { class:"dash-sub" }, o.qty) : null]),
+    el("div", { style:"display:flex;align-items:center;gap:10px;" }, [
+      o.photo ? el("img", { src:o.photo, class:"thumb", onclick:() => viewImg(o.photo) }) : null,
+      el("div", null, [el("strong", null, dText(o, "name")), o.qty ? el("div", { class:"dash-sub" }, o.qty) : null])
+    ]),
     el("button", { class:"btn btn-red btn-sm", onclick:() => confirmDel(async () => {
       if (!requireDrive()) return;
+      if (o.driveId) await driveDelete(o.driveId);
       state.oos = state.oos.filter(x => x.id !== o.id);
       await saveDrive();
       render();
@@ -531,11 +606,12 @@ function renderHistory(m) {
   state.txs.slice().sort((a,b) => new Date(b.ts) - new Date(a.ts)).forEach(x => {
     const mem = state.members.find(y => y.id === x.memId) || { name:"Unknown", famId:"" };
     const f = state.families.find(y => y.id === mem.famId) || { name:"", village:"" };
+    const noteDisp = dText(x, "note");
     m.appendChild(el("div", { class:"card", style:"padding:12px;" }, [el("div", { class:"row" }, [
       el("div", null, [
-        el("div", null, [el("strong", null, mem.name), el("span", { class:"dash-sub" }, " (" + f.name + " • " + f.village + ")")]),
+        el("div", null, [el("strong", null, dText(mem, "name")), el("span", { class:"dash-sub" }, " (" + dText(f, "name") + " • " + dText(f, "village") + ")")]),
         el("div", { class:"dash-sub" }, new Date(x.ts).toLocaleString()),
-        x.note ? el("div", { style:"font-size:.85rem;margin-top:4px;white-space:pre-line;" }, x.note) : null
+        noteDisp ? el("div", { style:"font-size:.85rem;margin-top:4px;white-space:pre-line;" }, noteDisp) : null
       ]),
       el("div", { style:"display:flex;align-items:center;gap:8px;" }, [
         (x.type === "debt" && x.photo) ? el("img", { src:x.photo, class:"thumb", onclick:() => viewImg(x.photo) }) : null,
@@ -554,7 +630,6 @@ function renderSettings(m) {
   sel.value = state.settings.lang;
   const bgIn = el("input", { type:"color", value:state.settings.bgColor || (state.settings.theme==="dark"?"#0f172a":"#f1f5f9"), oninput:e => setOpt("bgColor", e.target.value, true) });
   const txtIn = el("input", { type:"color", value:state.settings.textColor || (state.settings.theme==="dark"?"#f8fafc":"#0f172a"), oninput:e => setOpt("textColor", e.target.value, true) });
-
   const ac = el("div", { class:"card" }, [
     el("label", null, t("lang")), sel,
     el("label", null, t("theme")), el("div", { class:"grid2", style:"margin:6px 0 12px;" }, [
@@ -573,6 +648,22 @@ function renderSettings(m) {
   ac.appendChild(el("button", { class:"btn btn-out btn-sm", style:"width:100%;", onclick:resetTheme }, "↺ " + t("resetCol")));
   m.appendChild(ac);
 
+  const curGKey = (typeof window.getGeminiKey === "function") ? window.getGeminiKey() : "";
+  const gKeyIn = el("input", { type:"password", placeholder:"Paste Gemini API Key (Telugu Voice & Auto-Translate)", value:curGKey });
+  m.appendChild(el("div", { class:"card" }, [
+    el("label", null, "🎙️ Telugu Voice & Auto-Translation Key"),
+    gKeyIn,
+    el("div", { class:"grid2" }, [
+      el("button", { class:"btn btn-grn btn-sm", style:"width:100%;", onclick:() => {
+        if (typeof window.setGeminiKey === "function") window.setGeminiKey(gKeyIn.value);
+        skyBanner("Voice & Translation Key Saved!");
+      } }, "💾 Save Key"),
+      el("button", { class:"btn btn-out btn-sm", style:"width:100%;", onclick:() => {
+        if (typeof window.translateAllExistingData === "function") window.translateAllExistingData();
+      } }, "🔄 Translate Old Names")
+    ])
+  ]));
+
   const cid = state.settings.clientId;
   const maskedId = cid ? (cid.length > 36 ? cid.slice(0, 26) + "••••••" + cid.slice(-10) : cid) : "Not set";
   const driveItems = [
@@ -582,18 +673,17 @@ function renderSettings(m) {
 
   if (!cid || clientIdUnlocked) {
     const cidIn = el("input", { type:"url", placeholder:t("clientId"), value:cid });
-    driveItems.push(
-      cidIn,
-      el("button", { class:"btn btn-grn", style:"margin-bottom:8px;", onclick:async () => {
-        const val = cidIn.value.trim();
-        if (!val.startsWith("https://")) return alert("Enter a valid https:// Web App URL.");
-        saveClientId(val);
-        clientIdUnlocked = false;
-        driveConnected = false;
-        await connectDrive();
-        skyBanner("Web App URL saved & locked.");
-      } }, "💾 Save URL & Lock")
-    );
+    const saveUrlBtn = el("button", { class:"btn btn-grn", style:"margin-bottom:8px;", disabled:!cid.startsWith("https://"), onclick:() => runSingleSave(saveUrlBtn, async () => {
+      const val = cidIn.value.trim();
+      if (!val.startsWith("https://")) return;
+      saveClientId(val);
+      clientIdUnlocked = false;
+      driveConnected = false;
+      await connectDrive();
+      skyBanner("Web App URL saved & locked.");
+    }) }, "💾 Save URL & Lock");
+    cidIn.oninput = () => { saveUrlBtn.disabled = !cidIn.value.trim().startsWith("https://"); };
+    driveItems.push(cidIn, saveUrlBtn);
   } else {
     driveItems.push(
       el("button", { class:"btn btn-out btn-sm", style:"margin-bottom:10px;width:100%;", onclick:requestClientIdOtp }, "🔐 Change Drive URL (Send Email OTP)")
@@ -625,40 +715,90 @@ async function uploadBg(e) {
 }
 
 function confirmDel(fn) {
+  const delBtn = el("button", { class:"btn btn-red" }, t("del"));
+  delBtn.onclick = () => runSingleSave(delBtn, async () => {
+    closeModal();
+    await fn();
+  });
   showModal([
     el("h3", { style:"margin-top:0;" }, "⚠️ " + t("delConfirm")),
     el("div", { class:"grid2" }, [
       el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")),
-      el("button", { class:"btn btn-red", onclick:() => { closeModal(); fn(); } }, t("del"))
+      delBtn
     ])
   ]);
 }
-
 function openPayModal(memId) {
-  const aIn = el("input", { type:"number" });
+  const aIn = el("input", { type:"number", placeholder:"0" });
   const nIn = el("input", { type:"text" });
+  const saveBtn = el("button", { class:"btn btn-grn", disabled:true }, t("save"));
+  aIn.oninput = () => {
+    const amt = parseFloat(aIn.value);
+    saveBtn.disabled = isNaN(amt) || amt <= 0;
+  };
+  saveBtn.onclick = () => runSingleSave(saveBtn, async () => {
+    if (!requireDrive()) return;
+    const amt = parseFloat(aIn.value);
+    if (isNaN(amt) || amt <= 0) return;
+    const rawNote = nIn.value.trim();
+    const bNote = await biText(rawNote);
+    state.txs.push({
+      id:"t_"+Date.now(), memId, type:"pay", amt,
+      note:rawNote, note_en:bNote.en, note_te:bNote.te,
+      photo:"", driveId:"", ts:new Date().toISOString()
+    });
+    await saveDrive();
+    closeModal();
+    render();
+  });
   showModal([
     el("h3", { style:"margin-top:0;" }, t("recPay")),
     el("label", null, t("payAmt")), aIn,
     el("label", null, t("noteOpt")), nIn,
     el("div", { class:"grid2" }, [
       el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")),
-      el("button", { class:"btn btn-grn", onclick:async () => {
-        if (!requireDrive()) return;
-        const amt = parseFloat(aIn.value);
-        if (!amt || amt <= 0) return;
-        state.txs.push({ id:"t_"+Date.now(), memId, type:"pay", amt, note:nIn.value.trim(), photo:"", driveId:"", ts:new Date().toISOString() });
-        await saveDrive(); closeModal(); render();
-      } }, t("save"))
+      saveBtn
     ])
   ]);
 }
+
 function openEditTx(tid) {
   const tx = state.txs.find(x => x.id === tid);
   if (!tx) return;
   let photo = tx.photo || "";
   const aIn = el("input", { type:"number", value:tx.amt });
-  const nIn = el("textarea", { rows:"3" }, tx.note || "");
+  const nIn = el("textarea", { rows:"3" }, dText(tx, "note"));
+  const saveBtn = el("button", { class:"btn" }, t("save"));
+
+  const validateTx = () => {
+    const amt = parseFloat(aIn.value);
+    saveBtn.disabled = isNaN(amt) || amt <= 0;
+  };
+  aIn.oninput = validateTx;
+  validateTx();
+
+  saveBtn.onclick = () => runSingleSave(saveBtn, async () => {
+    if (!requireDrive()) return;
+    const amt = parseFloat(aIn.value);
+    if (isNaN(amt) || amt <= 0) return;
+    const rawNote = nIn.value.trim();
+    const bNote = await biText(rawNote);
+    tx.amt = amt;
+    tx.note = rawNote;
+    tx.note_en = bNote.en;
+    tx.note_te = bNote.te;
+    if (tx.type === "debt") {
+      if (photo && photo !== tx.photo) {
+        if (tx.driveId) await driveDelete(tx.driveId);
+        tx.driveId = await driveUpload(photo, "tx_" + Date.now() + ".jpg");
+      }
+      tx.photo = photo;
+    }
+    await saveDrive();
+    closeModal();
+    render();
+  });
+
   const nodes = [
     el("h3", { style:"margin-top:0;" }, t("edit") + " (" + (tx.type === "debt" ? t("debt") : t("recPay")) + ")"),
     el("label", null, tx.type === "debt" ? t("amt") : t("payAmt")), aIn,
@@ -671,21 +811,7 @@ function openEditTx(tid) {
   }
   nodes.push(el("div", { class:"grid2" }, [
     el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")),
-    el("button", { class:"btn", onclick:async () => {
-      if (!requireDrive()) return;
-      const amt = parseFloat(aIn.value);
-      if (!amt || amt <= 0) return;
-      tx.amt = amt;
-      tx.note = nIn.value.trim();
-      if (tx.type === "debt") {
-        if (photo && photo !== tx.photo) {
-          if (tx.driveId) await driveDelete(tx.driveId);
-          tx.driveId = await driveUpload(photo, "tx_" + Date.now() + ".jpg");
-        }
-        tx.photo = photo;
-      }
-      await saveDrive(); closeModal(); render();
-    } }, t("save"))
+    saveBtn
   ]));
   showModal(nodes);
 }
@@ -702,66 +828,130 @@ async function deleteMember(mid) {
   if (mem && !state.members.some(x => x.famId === mem.famId)) {
     state.families = state.families.filter(f => f.id !== mem.famId);
   }
-  await saveDrive(); render();
+  await saveDrive();
+  render();
 }
-
 function openMem(mid, prePhoto, preVil) {
   const ex = mid ? state.members.find(x => x.id === mid) : null;
   const fam = ex ? state.families.find(x => x.id === ex.famId) : null;
   let photo = ex ? ex.photo : (prePhoto || "");
-  const nIn = el("input", { value:ex?ex.name:"" });
-  const vIn = el("input", { value:fam?fam.village:(preVil||"") });
-  const fIn = el("input", { value:fam?fam.name:"" });
-  const pIn = el("input", { value:ex?ex.phone:"" });
+  let descriptors = ex && Array.isArray(ex.descriptors) ? [...ex.descriptors] : [];
+
+  const nIn = el("input", { value:ex ? dText(ex, "name") : "" });
+  const vIn = el("input", { value:fam ? dText(fam, "village") : (preVil || "") });
+  const fIn = el("input", { value:fam ? dText(fam, "name") : "" });
+  const pIn = el("input", { value:ex ? ex.phone : "" });
+  const angleStatus = el("div", { class:"dash-sub", style:"margin:-6px 0 10px;color:var(--acc);" },
+    "🧬 " + t("anglesCount") + ": " + descriptors.length + " / 3"
+  );
+
   const file = el("input", { type:"file", accept:"image/*", capture:"user" });
-  file.onchange = async e => { if (e.target.files[0]) photo = await compress(e.target.files[0], 480, 0.75); };
+  const saveBtn = el("button", { class:"btn", disabled:true }, t("saveMem"));
+
+  const validateMem = () => {
+    saveBtn.disabled = !nIn.value.trim() || !vIn.value.trim() || !fIn.value.trim();
+  };
+  nIn.oninput = validateMem;
+  vIn.oninput = validateMem;
+  fIn.oninput = validateMem;
+  validateMem();
+
+  if (prePhoto && typeof window.extractFaceDescriptor === "function") {
+    angleStatus.textContent = "⏳ " + t("faceReading");
+    window.extractFaceDescriptor(prePhoto).then(desc => {
+      if (desc) {
+        descriptors.push(desc);
+        angleStatus.textContent = "✅ " + t("anglesCount") + ": " + descriptors.length + " / 3";
+      } else {
+        angleStatus.textContent = "⚠️ " + t("faceNotFound");
+      }
+    });
+  }
+
+  file.onchange = async e => {
+    if (!e.target.files[0]) return;
+    const newImg = await compress(e.target.files[0], 640, 0.85);
+    photo = newImg;
+    if (typeof window.extractFaceDescriptor === "function") {
+      angleStatus.textContent = "⏳ " + t("faceReading");
+      const desc = await window.extractFaceDescriptor(newImg);
+      if (desc) {
+        if (descriptors.length >= 3) descriptors.shift();
+        descriptors.push(desc);
+        angleStatus.textContent = "✅ " + t("faceAdded") + " (" + descriptors.length + " / 3)";
+      } else {
+        angleStatus.textContent = "⚠️ " + t("faceNotFound");
+      }
+    }
+  };
+
+  saveBtn.onclick = () => runSingleSave(saveBtn, async () => {
+    if (!requireDrive()) return;
+    const name = nIn.value.trim(), village = vIn.value.trim(), fname = fIn.value.trim(), phone = pIn.value.trim();
+    if (!name || !village || !fname) return;
+
+    const bName = await biText(name);
+    const bVil = await biText(village);
+    const bFam = await biText(fname);
+
+    const oldFamId = ex ? ex.famId : null;
+    let tf = state.families.find(f =>
+      [f.name, f.name_en, f.name_te].filter(Boolean).some(n => n.toLowerCase() === fname.toLowerCase() || n.toLowerCase() === bFam.en.toLowerCase()) &&
+      [f.village, f.village_en, f.village_te].filter(Boolean).some(v => v.toLowerCase() === village.toLowerCase() || v.toLowerCase() === bVil.en.toLowerCase())
+    );
+    if (!tf) {
+      tf = { id:"f_"+Date.now(), name:fname, name_en:bFam.en, name_te:bFam.te, village, village_en:bVil.en, village_te:bVil.te };
+      state.families.push(tf);
+    }
+
+    let driveId = ex ? ex.driveId : "";
+    if (photo && (!ex || photo !== ex.photo)) {
+      if (ex && ex.driveId) await driveDelete(ex.driveId);
+      driveId = await driveUpload(photo, "face_" + Date.now() + ".jpg");
+    }
+
+    if (ex) {
+      Object.assign(ex, { name, name_en:bName.en, name_te:bName.te, famId:tf.id, phone, photo, descriptors, driveId });
+      if (oldFamId && oldFamId !== tf.id && !state.members.some(x => x.famId === oldFamId)) {
+        state.families = state.families.filter(f => f.id !== oldFamId);
+      }
+    } else {
+      state.members.push({ id:"m_"+Date.now(), famId:tf.id, name, name_en:bName.en, name_te:bName.te, phone, photo, descriptors, driveId });
+    }
+    await saveDrive();
+    closeModal();
+    render();
+  });
   const nodes = [
-    el("h3", { style:"margin-top:0;" }, ex?t("editMem"):t("addMem")),
+    el("h3", { style:"margin-top:0;" }, ex ? t("editMem") : t("addMem")),
     el("label", null, t("memName")), nIn,
     el("label", null, t("vilName")), vIn,
     el("label", null, t("famName")), fIn,
     el("label", null, t("phoneOpt")), pIn,
-    el("label", null, t("capFace")), file
+    el("label", null, t("capFace")), file,
+    angleStatus
   ];
-  if (photo) {
-    nodes.push(el("div", { style:"margin-bottom:10px;" }, [
-      el("img", { src:photo, class:"thumb" }),
-      el("button", { class:"btn btn-red btn-sm", style:"margin-left:8px;", onclick:async () => {
+  if (photo || descriptors.length > 0) {
+    nodes.push(el("div", { style:"margin-bottom:10px;display:flex;align-items:center;" }, [
+      photo ? el("img", { src:photo, class:"thumb", onclick:() => viewImg(photo) }) : null,
+      el("button", { class:"btn btn-red btn-sm", style:photo ? "margin-left:8px;" : "", onclick:async () => {
         if (!requireDrive()) return;
         if (ex && ex.driveId) await driveDelete(ex.driveId);
-        if (ex) { ex.photo = ""; ex.sig = ""; ex.driveId = ""; await saveDrive(); }
-        closeModal(); render();
+        photo = "";
+        descriptors = [];
+        if (ex) { ex.photo = ""; ex.descriptors = []; ex.sig = ""; ex.driveId = ""; await saveDrive(); }
+        closeModal();
+        render();
       } }, t("remPhoto"))
     ]));
   }
   nodes.push(el("div", { class:"grid2" }, [
     el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")),
-    el("button", { class:"btn", onclick:async () => {
-      if (!requireDrive()) return;
-      const name = nIn.value.trim(), village = vIn.value.trim(), fname = fIn.value.trim(), phone = pIn.value.trim();
-      if (!name || !village || !fname) return;
-      const oldFamId = ex ? ex.famId : null;
-      let tf = state.families.find(f => f.name.toLowerCase() === fname.toLowerCase() && f.village.toLowerCase() === village.toLowerCase());
-      if (!tf) { tf = { id:"f_"+Date.now(), name:fname, village }; state.families.push(tf); }
-      const sig = photo ? await imgSig(photo) : "";
-      let driveId = ex ? ex.driveId : "";
-      if (photo && (!ex || photo !== ex.photo)) {
-        if (ex && ex.driveId) await driveDelete(ex.driveId);
-        driveId = await driveUpload(photo, "face_" + Date.now() + ".jpg");
-      }
-      if (ex) {
-        Object.assign(ex, { name, famId:tf.id, phone, photo, sig, driveId });
-        if (oldFamId && oldFamId !== tf.id && !state.members.some(x => x.famId === oldFamId)) {
-          state.families = state.families.filter(f => f.id !== oldFamId);
-        }
-      } else {
-        state.members.push({ id:"m_"+Date.now(), famId:tf.id, name, phone, photo, sig, driveId });
-      }
-      await saveDrive(); closeModal(); render();
-    } }, t("saveMem"))
+    saveBtn
   ]));
   showModal(nodes);
 }
+
 function openScan() {
   const vid = el("video", { id:"vid", autoplay:"true", playsinline:"true", muted:"true" });
   showModal([
@@ -775,75 +965,205 @@ function openScan() {
   ]);
   startCam();
 }
+
 async function startCam() { stopCam(); try { stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:facing } }); document.getElementById("vid").srcObject = stream; } catch(e){} }
 function stopCam() { if (stream) { stream.getTracks().forEach(x => x.stop()); stream = null; } }
-function snapFace() { const v = document.getElementById("vid"), c = document.createElement("canvas"); c.width = 320; c.height = 320; c.getContext("2d").drawImage(v,0,0,320,320); stopCam(); matchFace(c.toDataURL("image/jpeg",0.8)); }
+function snapFace() {
+  const v = document.getElementById("vid"), c = document.createElement("canvas");
+  c.width = 480;
+  c.height = 480;
+  c.getContext("2d").drawImage(v, 0, 0, 480, 480);
+  stopCam();
+  matchFace(c.toDataURL("image/jpeg", 0.85));
+}
+
 async function matchFace(url) {
-  const sig = await imgSig(url), hits = state.members.filter(m => m.sig && simSig(sig, m.sig) > 0.78);
+  skyBanner(state.settings.lang === "te" ? "🔍 ముఖాన్ని పోల్చుతోంది..." : "🔍 Matching face...");
+  let hits = [];
+
+  if (typeof window.findMatchingMembers === "function") {
+    const res = await window.findMatchingMembers(url, 0.55);
+    document.getElementById("skyBar").style.display = "none";
+    if (res.error === "no_face_detected") {
+      return skyBanner(t("noFaceCam"));
+    }
+    hits = res.hits || [];
+  } else {
+    document.getElementById("skyBar").style.display = "none";
+  }
+
   if (hits.length >= 2) {
     const list = [el("h3", { style:"margin-top:0;" }, "⚠️ " + hits.length + " " + t("dupAlert"))];
-    hits.forEach(m => list.push(el("div", { class:"card dash-card", onclick:() => showMatch(m.id) }, [el("strong", null, m.name), el("span", { class:"debt-txt" }, "₹" + memBal(m.id))])));
-    list.push(el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel"))); showModal(list);
-  } else if (hits.length === 1) showMatch(hits[0].id);
-  else showModal([el("h3", { style:"margin-top:0;" }, t("noMatch")), el("img", { src:url, class:"thumb", style:"width:90px;height:90px;margin-bottom:12px;" }), el("button", { class:"btn", onclick:() => openMem(null, url) }, "+ " + t("addMem")), el("button", { class:"btn btn-out", style:"margin-top:8px;", onclick:closeModal }, t("cancel"))]);
+    hits.forEach(m => list.push(el("div", { class:"card dash-card", onclick:() => showMatch(m.id) }, [el("strong", null, dText(m, "name")), el("span", { class:"debt-txt" }, "₹" + memBal(m.id))])));
+    list.push(el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")));
+    showModal(list);
+  } else if (hits.length === 1) {
+    showMatch(hits[0].id);
+  } else {
+    showModal([
+      el("h3", { style:"margin-top:0;" }, t("noMatch")),
+      el("img", { src:url, class:"thumb", style:"width:90px;height:90px;margin-bottom:12px;" }),
+      el("button", { class:"btn", onclick:() => openMem(null, url) }, "+ " + t("addMem")),
+      el("button", { class:"btn btn-out", style:"margin-top:8px;", onclick:closeModal }, t("cancel"))
+    ]);
+  }
 }
+
 function showMatch(mid) {
   const m = state.members.find(x => x.id === mid);
   const txs = state.txs.filter(x => x.memId === m.id).sort((a,b) => new Date(b.ts) - new Date(a.ts));
   const nodes = [
     el("div", { style:"text-align:center;" }, [
-      m.photo ? el("img", { src:m.photo, class:"thumb", style:"width:84px;height:84px;border-radius:50%;" }) : null,
-      el("h3", { style:"margin:6px 0;" }, m.name),
+      m.photo ? el("img", { src:m.photo, class:"thumb", style:"width:84px;height:84px;border-radius:50%;", onclick:() => viewImg(m.photo) }) : null,
+      el("h3", { style:"margin:6px 0;" }, dText(m, "name")),
       el("div", { class:"debt-txt", style:"font-size:1.3rem;margin-bottom:10px;" }, "₹" + memBal(m.id).toLocaleString("en-IN"))
     ]),
     el("button", { class:"btn btn-red", style:"margin-bottom:10px;", onclick:() => { closeModal(); navigate("addItems", m.id); } }, "➕ " + t("addItems"))
   ];
-  txs.forEach(x => nodes.push(el("div", { class:"card", style:"padding:10px;" }, [
-    el("div", { class:"row" }, [
-      el("div", null, [el("span", { class:"badge" }, x.type==="debt"?t("debt"):t("recPay")), el("div", { class:"dash-sub" }, new Date(x.ts).toLocaleDateString()), x.note ? el("div", { style:"font-size:.82rem;" }, x.note) : null]),
-      el("div", { class:x.type==="debt"?"debt-txt":"paid-txt" }, (x.type==="debt"?"+":"-") + "₹" + (+x.amt).toLocaleString("en-IN"))
-    ])
-  ])));
+  txs.forEach(x => {
+    const noteDisp = dText(x, "note");
+    nodes.push(el("div", { class:"card", style:"padding:10px;" }, [
+      el("div", { class:"row" }, [
+        el("div", null, [el("span", { class:"badge" }, x.type==="debt"?t("debt"):t("recPay")), el("div", { class:"dash-sub" }, new Date(x.ts).toLocaleDateString()), noteDisp ? el("div", { style:"font-size:.82rem;" }, noteDisp) : null]),
+        el("div", { class:x.type==="debt"?"debt-txt":"paid-txt" }, (x.type==="debt"?"+":"-") + "₹" + (+x.amt).toLocaleString("en-IN"))
+      ])
+    ]));
+  });
   nodes.push(el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")));
   showModal(nodes);
 }
 
 function openAddRate() {
-  const nIn = el("input"), pIn = el("input", { type:"number" }), uIn = el("input");
-  showModal([el("h3", { style:"margin-top:0;" }, t("addItem")), el("label", null, t("itemName")), nIn, el("label", null, t("price")), pIn, el("label", null, t("unitOpt")), uIn,
-    el("div", { class:"grid2" }, [el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")), el("button", { class:"btn", onclick:async () => {
-      if (!requireDrive()) return;
-      const n = nIn.value.trim(), p = parseFloat(pIn.value); if (!n || isNaN(p)) return;
-      state.rates.push({ id:"r_"+Date.now(), name:n, price:p, unit:uIn.value.trim() }); await saveDrive(); closeModal(); render();
-    } }, t("save"))])]);
+  let photo = "";
+  const nIn = el("input");
+  const pIn = el("input", { type:"number" });
+  const uIn = el("input");
+  const fileIn = el("input", { type:"file", accept:"image/*", capture:"environment" });
+  fileIn.onchange = async e => { if (e.target.files[0]) photo = await compress(e.target.files[0], 480, 0.7); };
+
+  const saveBtn = el("button", { class:"btn", disabled:true }, t("save"));
+  const validateRate = () => {
+    const n = nIn.value.trim(), p = parseFloat(pIn.value);
+    saveBtn.disabled = !n || isNaN(p) || p <= 0;
+  };
+  nIn.oninput = validateRate;
+  pIn.oninput = validateRate;
+
+  saveBtn.onclick = () => runSingleSave(saveBtn, async () => {
+    if (!requireDrive()) return;
+    const n = nIn.value.trim(), p = parseFloat(pIn.value);
+    if (!n || isNaN(p) || p <= 0) return;
+    const bItem = await biText(n);
+    const driveId = photo ? await driveUpload(photo, "rate_" + Date.now() + ".jpg") : "";
+    state.rates.push({ id:"r_"+Date.now(), name:n, name_en:bItem.en, name_te:bItem.te, price:p, unit:uIn.value.trim(), photo, driveId });
+    await saveDrive();
+    closeModal();
+    render();
+  });
+
+  showModal([
+    el("h3", { style:"margin-top:0;" }, t("addItem")),
+    el("label", null, t("itemName")), nIn,
+    el("label", null, t("price")), pIn,
+    el("label", null, t("unitOpt")), uIn,
+    el("label", null, t("photoOpt")), fileIn,
+    el("div", { class:"grid2" }, [
+      el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")),
+      saveBtn
+    ])
+  ]);
 }
 
 function openEditRate(rid) {
-  const r = state.rates.find(x => x.id === rid), pIn = el("input", { type:"number", value:r.price }), uIn = el("input", { value:r.unit||"" });
-  showModal([el("h3", { style:"margin-top:0;" }, t("editPrice") + ": " + r.name), el("label", null, t("price")), pIn, el("label", null, t("unitOpt")), uIn,
-    el("div", { class:"grid2" }, [el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")), el("button", { class:"btn", onclick:() => {
-      const np = parseFloat(pIn.value); if (isNaN(np)) return;
-      showModal([el("h3", { style:"margin-top:0;" }, "⚠️ " + t("confPrice")), el("p", null, t("confMsg") + " ₹" + r.price + " " + t("to") + " ₹" + np + "?"),
-        el("div", { class:"grid2" }, [el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")), el("button", { class:"btn btn-grn", onclick:async () => {
-          if (!requireDrive()) return;
-          r.price = np; r.unit = uIn.value.trim(); await saveDrive(); closeModal(); render();
-        } }, t("confirm"))])]);
-    } }, t("save"))])]);
+  const r = state.rates.find(x => x.id === rid);
+  let photo = r.photo || "";
+  const pIn = el("input", { type:"number", value:r.price });
+  const uIn = el("input", { value:r.unit || "" });
+  const fileIn = el("input", { type:"file", accept:"image/*", capture:"environment" });
+  fileIn.onchange = async e => { if (e.target.files[0]) photo = await compress(e.target.files[0], 480, 0.7); };
+
+  const saveBtn = el("button", { class:"btn" }, t("save"));
+  pIn.oninput = () => {
+    const np = parseFloat(pIn.value);
+    saveBtn.disabled = isNaN(np) || np <= 0;
+  };
+
+  saveBtn.onclick = () => {
+    const np = parseFloat(pIn.value);
+    if (isNaN(np) || np <= 0) return;
+    const confBtn = el("button", { class:"btn btn-grn" }, t("confirm"));
+    confBtn.onclick = () => runSingleSave(confBtn, async () => {
+      if (!requireDrive()) return;
+      if (photo && photo !== r.photo) {
+        if (r.driveId) await driveDelete(r.driveId);
+        r.driveId = await driveUpload(photo, "rate_" + Date.now() + ".jpg");
+      }
+      r.photo = photo;
+      r.price = np;
+      r.unit = uIn.value.trim();
+      await saveDrive();
+      closeModal();
+      render();
+    });
+    showModal([
+      el("h3", { style:"margin-top:0;" }, "⚠️ " + t("confPrice")),
+      el("p", null, t("confMsg") + " ₹" + r.price + " " + t("to") + " ₹" + np + "?"),
+      el("div", { class:"grid2" }, [
+        el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")),
+        confBtn
+      ])
+    ]);
+  };
+
+  showModal([
+    el("h3", { style:"margin-top:0;" }, t("editPrice") + ": " + dText(r, "name")),
+    el("label", null, t("price")), pIn,
+    el("label", null, t("unitOpt")), uIn,
+    el("label", null, t("photoOpt")), fileIn,
+    el("div", { class:"grid2" }, [
+      el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")),
+      saveBtn
+    ])
+  ]);
 }
 
 function openAddOos() {
-  const nIn = el("input"), qIn = el("input");
-  showModal([el("h3", { style:"margin-top:0;" }, t("oos")), el("label", null, t("itemName")), nIn, el("label", null, t("qtyOpt")), qIn,
-    el("div", { class:"grid2" }, [el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")), el("button", { class:"btn", onclick:async () => {
-      if (!requireDrive()) return;
-      const n = nIn.value.trim(); if (!n) return;
-      state.oos.push({ id:"o_"+Date.now(), name:n, qty:qIn.value.trim() }); await saveDrive(); closeModal(); render();
-    } }, t("save"))])]);
+  let photo = "";
+  const nIn = el("input");
+  const qIn = el("input");
+  const fileIn = el("input", { type:"file", accept:"image/*", capture:"environment" });
+  fileIn.onchange = async e => { if (e.target.files[0]) photo = await compress(e.target.files[0], 480, 0.7); };
+
+  const saveBtn = el("button", { class:"btn", disabled:true }, t("save"));
+  nIn.oninput = () => { saveBtn.disabled = !nIn.value.trim(); };
+
+  saveBtn.onclick = () => runSingleSave(saveBtn, async () => {
+    if (!requireDrive()) return;
+    const n = nIn.value.trim();
+    if (!n) return;
+    const bItem = await biText(n);
+    const driveId = photo ? await driveUpload(photo, "oos_" + Date.now() + ".jpg") : "";
+    state.oos.push({ id:"o_"+Date.now(), name:n, name_en:bItem.en, name_te:bItem.te, qty:qIn.value.trim(), photo, driveId });
+    await saveDrive();
+    closeModal();
+    render();
+  });
+
+  showModal([
+    el("h3", { style:"margin-top:0;" }, t("oos")),
+    el("label", null, t("itemName")), nIn,
+    el("label", null, t("qtyOpt")), qIn,
+    el("label", null, t("photoOpt")), fileIn,
+    el("div", { class:"grid2" }, [
+      el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")),
+      saveBtn
+    ])
+  ]);
 }
 
-function dictateToAddItems(itemsIn, amtIn, nameIn, btn) {
+function dictateToAddItems(itemsIn, amtIn, nameIn, btn, onChangeCb) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return skyBanner("Speech recognition requires Chrome on Android or desktop HTTPS.");
+  if (!SR) return skyBanner("Use the red mic button at bottom-right for Telugu voice on Android & iPhone.");
   if (rec) { try { rec.stop(); } catch(e){} rec = null; return; }
   rec = new SR();
   rec.lang = state.settings.lang === "te" ? "te-IN" : "en-IN";
@@ -852,17 +1172,23 @@ function dictateToAddItems(itemsIn, amtIn, nameIn, btn) {
   rec.onresult = e => {
     const clean = e.results[0][0].transcript.trim();
     document.getElementById("skyBar").style.display = "none";
-    const matchedMem = state.members.find(m => m.name.toLowerCase() === clean.toLowerCase());
-    if (matchedMem && !nameIn.value.trim()) { nameIn.value = matchedMem.name; return; }
+    const matchedMem = state.members.find(m => [m.name, m.name_en, m.name_te].filter(Boolean).some(n => n.toLowerCase() === clean.toLowerCase()));
+    if (matchedMem && !nameIn.value.trim()) {
+      nameIn.value = dText(matchedMem, "name");
+      if (onChangeCb) onChangeCb();
+      return;
+    }
     const parts = clean.split(/,| and | మరియు /i).map(s => s.trim()).filter(Boolean);
     itemsIn.value = (itemsIn.value ? itemsIn.value + "\n" : "") + parts.map(p => "• " + p).join("\n");
     const nums = itemsIn.value.match(/\d+(\.\d+)?/g);
     if (nums) amtIn.value = nums.reduce((s, n) => s + parseFloat(n), 0);
+    if (onChangeCb) onChangeCb();
   };
   rec.onerror = err => skyBanner("Mic error: " + err.error);
   rec.onend = () => { rec = null; btn.classList.remove("listening"); };
   try { rec.start(); } catch(e) { skyBanner("Mic busy, try again."); }
 }
+
 async function gasCall(body) {
   const url = state.settings.clientId;
   if (!url) throw new Error("Google Apps Script URL not set.");
@@ -940,7 +1266,7 @@ async function loadDrive() {
       state.settings.clientId = cid;
       state.navStack = [];
       applyTheme();
-      for (const x of state.txs.concat(state.members)) {
+      for (const x of state.txs.concat(state.members, state.rates, state.oos)) {
         if (!x.photo && x.driveId) x.photo = await driveFetch(x.driveId);
       }
     } else {
@@ -953,21 +1279,21 @@ async function loadDrive() {
     document.getElementById("syncBadge").style.display = "none";
   }
 }
+
 async function saveDrive() {
   if (!requireDrive()) return;
   document.getElementById("syncBadge").style.display = "inline-block";
   try {
-    const cleanMembers = state.members.map(({ photo, ...rest }) => ({ ...rest, photo: "" }));
-    const cleanTxs = state.txs.map(({ photo, ...rest }) => ({ ...rest, photo: "" }));
+    const stripPhoto = arr => arr.map(({ photo, ...rest }) => ({ ...rest, photo: "" }));
     await gasCall({
       action: "save",
       data: {
         settings: state.settings,
         families: state.families,
-        members: cleanMembers,
-        txs: cleanTxs,
-        rates: state.rates,
-        oos: state.oos
+        members: stripPhoto(state.members),
+        txs: stripPhoto(state.txs),
+        rates: stripPhoto(state.rates),
+        oos: stripPhoto(state.oos)
       }
     });
     driveConnected = true;
@@ -1013,34 +1339,6 @@ function compress(file, max, q) {
   });
 }
 
-function imgSig(url) {
-  return new Promise(res => {
-    const i = new Image();
-    i.onload = () => {
-      const c = document.createElement("canvas");
-      c.width = 16;
-      c.height = 16;
-      const x = c.getContext("2d");
-      x.drawImage(i, 0, 0, 16, 16);
-      const d = x.getImageData(0, 0, 16, 16).data, v = new Array();
-      for (let j = 0; j < d.length; j += 4) v.push((d[j] + d[j+1] + d[j+2]) / 765);
-      res(JSON.stringify(v));
-    };
-    i.src = url;
-  });
-}
-
-function simSig(a, b) {
-  try {
-    const x = JSON.parse(a), y = JSON.parse(b);
-    let df = 0;
-    for (let i = 0; i < x.length; i++) df += Math.abs(x[i] - y[i]);
-    return 1 - df / x.length;
-  } catch (e) {
-    return 0;
-  }
-}
-
 function showModal(nodes) {
   const box = document.getElementById("modalBox");
   box.innerHTML = "";
@@ -1081,5 +1379,7 @@ applyTheme();
 render();
 if (state.settings.clientId) connectDrive();
 </script>
+<script src="face.js"></script>
+<script src="voice.js"></script>
 </body>
 </html>
