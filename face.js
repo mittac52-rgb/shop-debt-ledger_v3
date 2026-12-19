@@ -80,17 +80,18 @@ window.extractFaceDescriptor = async function(dataUrl) {
 window.openFaceIdEnroll = async function(onComplete) {
   const isTe = state.settings.lang === "te";
   const steps = isTe
-    ? ["1/3: కెమెరా వైపు నేరుగా చూడండి", "2/3: తలను కొంచెం ఎడమవైపు తిప్పండి", "3/3: తలను కొంచెం కుడివైపు తిప్పండి"]
-    : ["1/3: Look straight at the camera", "2/3: Turn head slightly LEFT", "3/3: Turn head slightly RIGHT"];
+    ? ["1/3: కెమెరా వైపు నేరుగా చూడమని చెప్పండి", "2/3: తలను కొంచెం ఎడమవైపు తిప్పమని చెప్పండి", "3/3: తలను కొంచెం కుడివైపు తిప్పమని చెప్పండి"]
+    : ["1/3: Look straight at camera (or tap Capture)", "2/3: Turn head slightly LEFT", "3/3: Turn head slightly RIGHT"];
 
   let active = true;
   let camStream = null;
   let capturedDescriptors = [];
   let centerPhoto = "";
   let stepIdx = 0;
+  let enrollFacing = "environment"; // Default BACK camera
 
-  const statusTxt = el("div", { style:"font-weight:700;font-size:1rem;margin:10px 0;color:var(--acc);text-align:center;" },
-    isTe ? "⏳ కెమెరా తెరుస్తోంది..." : "⏳ Opening camera..."
+  const statusTxt = el("div", { style:"font-weight:700;font-size:.95rem;margin:10px 0;color:var(--acc);text-align:center;" },
+    isTe ? "⏳ కెమెరా తెరుస్తోంది..." : "⏳ Opening back camera..."
   );
 
   const ringWrap = el("div", {
@@ -98,7 +99,7 @@ window.openFaceIdEnroll = async function(onComplete) {
   });
   const vid = el("video", {
     autoplay:"true", playsinline:"true", muted:"true",
-    style:"width:100%;height:100%;object-fit:cover;border-radius:50%;transform:scaleX(-1);background:#000;"
+    style:"width:100%;height:100%;object-fit:cover;border-radius:50%;background:#000;"
   });
   ringWrap.appendChild(vid);
 
@@ -107,20 +108,56 @@ window.openFaceIdEnroll = async function(onComplete) {
     if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
   };
 
-  showModal([
-    el("h3", { style:"margin:0 0 12px;text-align:center;" }, isTe ? "🧬 ఫేస్ ID నమోదు" : "🧬 Face ID Setup"),
-    ringWrap,
-    statusTxt,
-    el("button", { class:"btn btn-out", onclick:() => { cleanup(); closeModal(); } }, t("cancel"))
-  ]);
-
-  try {
+  const startEnrollCam = async () => {
+    if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+    vid.style.transform = enrollFacing === "user" ? "scaleX(-1)" : "none";
     camStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 320 } }
+      video: { facingMode: enrollFacing, width: { ideal: 480 }, height: { ideal: 480 } }
     });
     if (!active) { cleanup(); return; }
     vid.srcObject = camStream;
     await vid.play();
+  };
+
+  // Option 1: Switch Camera (Back <-> Front)
+  const flipBtn = el("button", {
+    class:"btn btn-out", type:"button",
+    onclick:async () => {
+      enrollFacing = enrollFacing === "environment" ? "user" : "environment";
+      try { await startEnrollCam(); } catch (e) {}
+    }
+  }, "🔄 " + t("flip"));
+
+  // Option 2: Instant Capture (No waiting for 3 angles)
+  const snapNowBtn = el("button", {
+    class:"btn btn-grn", type:"button",
+    onclick:async () => {
+      if (vid.readyState < 2) return;
+      snapNowBtn.disabled = true;
+      statusTxt.textContent = isTe ? "📸 ఫోటో సేవ్ అవుతోంది..." : "📸 Capturing photo...";
+      const c = document.createElement("canvas");
+      c.width = 400; c.height = 400;
+      c.getContext("2d").drawImage(vid, 0, 0, 400, 400);
+      const instantPhoto = c.toDataURL("image/jpeg", 0.85);
+      cleanup();
+      closeModal();
+
+      const desc = await window.extractFaceDescriptor(instantPhoto);
+      const finalDescs = desc ? [desc, ...capturedDescriptors] : capturedDescriptors;
+      if (onComplete) onComplete({ photo: instantPhoto, descriptors: finalDescs });
+    }
+  }, "📸 " + t("snap"));
+
+  showModal([
+    el("h3", { style:"margin:0 0 12px;text-align:center;" }, isTe ? "🧬 ఫేస్ ID / ఫోటో" : "🧬 Face ID / Photo"),
+    ringWrap,
+    statusTxt,
+    el("div", { class:"grid2", style:"margin-top:8px;" }, [flipBtn, snapNowBtn]),
+    el("button", { class:"btn btn-out", style:"margin-top:8px;", onclick:() => { cleanup(); closeModal(); } }, t("cancel"))
+  ]);
+
+  try {
+    await startEnrollCam();
   } catch (e) {
     statusTxt.textContent = "Camera blocked. Please allow camera permission.";
     return;
@@ -129,7 +166,7 @@ window.openFaceIdEnroll = async function(onComplete) {
   statusTxt.textContent = isTe ? "⏳ ఫేస్ AI సిద్ధమవుతోంది..." : "⏳ Loading Face AI...";
   const ready = await ensureFaceModels();
   if (!ready || !active) {
-    statusTxt.textContent = "Face AI failed to load. Check internet connection.";
+    statusTxt.textContent = "Tap Capture to take photo directly.";
     return;
   }
 
@@ -154,15 +191,15 @@ window.openFaceIdEnroll = async function(onComplete) {
 
         let matchedPose = false;
         if (stepIdx === 0 && Math.abs(yaw) < 0.15) matchedPose = true;
-        else if (stepIdx === 1 && yaw < -0.13) matchedPose = true;
-        else if (stepIdx === 2 && yaw > 0.13) matchedPose = true;
+        else if (stepIdx === 1 && Math.abs(yaw) >= 0.13 && yaw < 0) matchedPose = true;
+        else if (stepIdx === 2 && Math.abs(yaw) >= 0.13 && yaw > 0) matchedPose = true;
 
         if (matchedPose) {
           capturedDescriptors.push(Array.from(det.descriptor));
           if (stepIdx === 0) {
             const c = document.createElement("canvas");
-            c.width = 360; c.height = 360;
-            c.getContext("2d").drawImage(vid, 0, 0, 360, 360);
+            c.width = 400; c.height = 400;
+            c.getContext("2d").drawImage(vid, 0, 0, 400, 400);
             centerPhoto = c.toDataURL("image/jpeg", 0.85);
           }
           stepIdx++;
@@ -171,14 +208,14 @@ window.openFaceIdEnroll = async function(onComplete) {
 
           if (stepIdx >= 3) {
             statusTxt.textContent = isTe ? "✅ ఫేస్ ID పూర్తయింది!" : "✅ Face ID Complete!";
-            await new Promise(r => setTimeout(r, 350));
+            await new Promise(r => setTimeout(r, 300));
             cleanup();
             closeModal();
             if (onComplete) onComplete({ photo: centerPhoto, descriptors: capturedDescriptors });
             return;
           } else {
             statusTxt.textContent = steps[stepIdx];
-            await new Promise(r => setTimeout(r, 400));
+            await new Promise(r => setTimeout(r, 350));
           }
         }
       }
