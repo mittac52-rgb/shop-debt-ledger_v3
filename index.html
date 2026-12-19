@@ -13,10 +13,13 @@
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); min-height:100vh; transition:background .15s,color .15s; }
     #bgLayer { position:fixed; inset:0; background-size:cover; background-position:center; z-index:-2; }
     #bgOverlay { position:fixed; inset:0; background:var(--bg); opacity:var(--ov); z-index:-1; pointer-events:none; }
-    header { position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between; padding:12px 14px; background:var(--card); backdrop-filter:blur(12px); border-bottom:1px solid var(--bdr); }
+    #topWrap { position:sticky; top:0; z-index:30; background:var(--card); backdrop-filter:blur(12px); border-bottom:1px solid var(--bdr); }
+    header { display:flex; align-items:center; justify-content:space-between; padding:12px 14px 8px; }
     header h1 { margin:0; font-size:1.1rem; }
+    #searchBar { padding:0 14px 10px; max-width:540px; margin:0 auto; }
+    #searchInput { width:100%; margin:0; border-radius:999px; padding:9px 14px; }
     .icon-btn { background:transparent; border:1px solid var(--bdr); color:var(--txt); border-radius:10px; padding:8px 11px; font-size:1.05rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:5px; }
-    main { padding:14px 14px 96px; max-width:540px; margin:0 auto; }
+    main { padding:14px 14px 88px; max-width:540px; margin:0 auto; }
     .card { background:var(--card); backdrop-filter:blur(10px); border:1px solid var(--bdr); border-radius:16px; padding:16px; margin-bottom:12px; }
     .dash-card { display:flex; align-items:center; justify-content:space-between; padding:18px; cursor:pointer; }
     .dash-title { font-size:1.08rem; font-weight:700; }
@@ -40,8 +43,6 @@
     #drawer { position:fixed; top:0; right:-275px; width:260px; height:100%; background:var(--bg); border-left:1px solid var(--bdr); z-index:50; padding:18px 14px; transition:right .2s; display:flex; flex-direction:column; gap:6px; }
     #drawer.open { right:0; }
     .nav-btn { text-align:left; padding:12px 14px; border-radius:12px; border:none; background:transparent; color:var(--txt); font-size:.98rem; font-weight:600; cursor:pointer; }
-    #bottomBar { position:fixed; bottom:0; left:0; right:0; z-index:35; background:var(--card); backdrop-filter:blur(14px); border-top:1px solid var(--bdr); padding:10px 12px; }
-    #searchInput { width:100%; margin:0; border-radius:999px; }
     .listening { background:linear-gradient(135deg,#dc2626,#ea580c) !important; color:#fff !important; }
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:60; display:none; align-items:center; justify-content:center; padding:16px; }
     .modal-bg.show { display:flex; }
@@ -51,24 +52,29 @@
     .avatar-ph { width:46px; height:46px; border-radius:10px; border:1px solid var(--bdr); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
     .profile-ph { width:54px; height:54px; border-radius:12px; border:1px solid var(--bdr); display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; }
     video { width:100%; border-radius:12px; background:#000; }
-    .sky-bar { position:fixed; bottom:74px; left:12px; right:78px; max-width:450px; margin:0 auto; z-index:45; background:var(--bg); border:1px solid var(--acc); border-radius:14px; padding:12px 14px; display:none; }
+    .sky-bar { position:fixed; bottom:20px; left:12px; right:82px; max-width:450px; margin:0 auto; z-index:45; background:var(--bg); border:1px solid var(--acc); border-radius:14px; padding:12px 14px; display:none; }
   </style>
 </head>
 <body>
   <div id="bgLayer"></div>
   <div id="bgOverlay"></div>
 
-  <header>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <button id="backBtn" class="icon-btn" style="display:none;">←</button>
-      <h1 id="appTitle">Shop Debt Ledger</h1>
+  <div id="topWrap">
+    <header>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button id="backBtn" class="icon-btn" style="display:none;">←</button>
+        <h1 id="appTitle">Shop Debt Ledger</h1>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="syncBadge" class="badge" style="display:none;">☁️ Syncing...</span>
+        <button id="hdrScanBtn" class="icon-btn" title="Scan Face">📷</button>
+        <button id="menuBtn" class="icon-btn">☰</button>
+      </div>
+    </header>
+    <div id="searchBar">
+      <input id="searchInput" type="text" />
     </div>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span id="syncBadge" class="badge" style="display:none;">☁️ Syncing...</span>
-      <button id="hdrScanBtn" class="icon-btn" title="Scan Face">📷</button>
-      <button id="menuBtn" class="icon-btn">☰</button>
-    </div>
-  </header>
+  </div>
 
   <div id="drawerBg"></div>
   <aside id="drawer">
@@ -87,9 +93,6 @@
 
   <main id="appMain"></main>
   <div id="skyBar" class="sky-bar"></div>
-  <div id="bottomBar">
-    <input id="searchInput" type="text" />
-  </div>
 
   <div id="modalBg" class="modal-bg">
     <div id="modalBox" class="modal-box"></div>
@@ -104,11 +107,11 @@ const L = {
     histSub:"Latest to oldest transactions", searchPh:"Search village, family or member...",
     remDebt:"Remaining Debt", addDebt:"Add Debt", recPay:"Record Payment",
     amt:"Total Price (₹)", payAmt:"Payment Amount (₹)", itemsList:"Items List",
-    itemsPh:"Tap mic to dictate items (e.g. Rice 100, Oil 150)...", noteOpt:"Note (Optional)",
+    itemsPh:"Tap mic beside items to speak (e.g. Rice 100, Oil 150)...", noteOpt:"Note (Optional)",
     photoOpt:"Item Photo (Optional)", save:"Save", saving:"Saving...", cancel:"Cancel", confirm:"Confirm",
     addMem:"Add Member", editMem:"Edit", memName:"Member Name", vilName:"Village Name",
-    famName:"Family Name", phoneOpt:"Phone Number (Optional)", capFace:"Capture Face Photo (Up to 3 Angles)",
-    remPhoto:"Remove Photo & Angles", saveMem:"Save Member", dupAlert:"entries listed with matching details — select profile:",
+    famName:"Family Name", phoneOpt:"Phone Number (Optional)", capFace:"Face ID Live Scan",
+    remPhoto:"Remove Face ID & Photo", saveMem:"Save Member", dupAlert:"entries listed with matching details — select profile:",
     noMatch:"Face not matched in directory.", addItem:"Add Item", itemName:"Item Name", price:"Price (₹)",
     unitOpt:"Unit (Optional)", editPrice:"Edit", confPrice:"Confirm Price Change", confMsg:"Update price from",
     to:"to", qtyOpt:"Quantity (Optional)", del:"Delete", edit:"Edit", delConfirm:"Delete this entry permanently?",
@@ -120,9 +123,7 @@ const L = {
     clientId:"Google Apps Script Web App URL", connDrive:"Connect Google Drive",
     driveOk:"Connected to Google Drive (Shop_Debt_Ledger_Data)",
     driveReq:"Paste your Google Apps Script Web App URL once — all data & photos stay in your Gmail Drive.",
-    flip:"Switch Camera", snap:"Capture", voiceHint:"Tap mic beside name to speak items & auto-sum total",
-    faceReading:"Reading face angles...", faceAdded:"Face angle saved", faceNotFound:"No clear face found in photo — try better lighting",
-    anglesCount:"Face angles saved", noFaceCam:"No clear face detected. Try again in better light."
+    flip:"Switch Camera", snap:"Capture", noFaceCam:"No clear face detected. Try again in better light."
   },
   te: {
     appTitle:"షాప్ బాకీ ఖాతా", menu:"మెనూ", home:"హోమ్", debt:"బాకీలు", everyone:"అందరి వివరాలు",
@@ -132,11 +133,11 @@ const L = {
     histSub:"కొత్త నుండి పాత లావాదేవీలు", searchPh:"గ్రామం, కుటుంబం లేదా పేరు వెతకండి...",
     remDebt:"మిగిలిన బాకీ", addDebt:"బాకీ రాయి", recPay:"చెల్లింపు నమోదు",
     amt:"మొత్తం ధర (₹)", payAmt:"చెల్లింపు మొత్తం (₹)", itemsList:"వస్తువుల జాబితా",
-    itemsPh:"మైక్ నొక్కి చెప్పండి (ఉదా: బియ్యం 100, నూనె 150)...", noteOpt:"వివరాలు (ఐచ్ఛికం)",
+    itemsPh:"వస్తువుల పక్కన మైక్ నొక్కి చెప్పండి (ఉదా: బియ్యం 100, నూనె 150)...", noteOpt:"వివరాలు (ఐచ్ఛికం)",
     photoOpt:"వస్తువుల ఫోటో (ఐచ్ఛికం)", save:"సేవ్ చేయి", saving:"సేవ్ అవుతోంది...", cancel:"రద్దు", confirm:"నిర్ధారించు",
     addMem:"సభ్యుడిని చేర్చు", editMem:"సవరించు", memName:"సభ్యుడి పేరు", vilName:"గ్రామం పేరు",
-    famName:"కుటుంబం పేరు", phoneOpt:"ఫోన్ నంబర్ (ఐచ్ఛికం)", capFace:"ముఖం ఫోటో తీయండి (3 కోణాల వరకు)",
-    remPhoto:"ఫోటో తొలగించు", saveMem:"వివరాలు సేవ్ చేయి", dupAlert:"ఒకే విధమైన ఎంట్రీలు నమోదయ్యాయి — ఎంచుకోండి:",
+    famName:"కుటుంబం పేరు", phoneOpt:"ఫోన్ నంబర్ (ఐచ్ఛికం)", capFace:"ఫేస్ ID లైవ్ స్కాన్",
+    remPhoto:"ఫేస్ ID & ఫోటో తొలగించు", saveMem:"వివరాలు సేవ్ చేయి", dupAlert:"ఒకే విధమైన ఎంట్రీలు నమోదయ్యాయి — ఎంచుకోండి:",
     noMatch:"ముఖం జాబితాలో కనుగొనబడలేదు.", addItem:"కొత్త వస్తువు చేర్చు", itemName:"వస్తువు పేరు",
     price:"ధర (₹)", unitOpt:"యూనిట్ (ఐచ్ఛికం)", editPrice:"మార్చు", confPrice:"ధర మార్పు నిర్ధారణ",
     confMsg:"ధరను మార్చడానికి నిర్ధారించండి:", to:"నుండి", qtyOpt:"పరిమాణం (ఐచ్ఛికం)",
@@ -148,9 +149,7 @@ const L = {
     clientId:"Google Apps Script Web App URL", connDrive:"గూగుల్ డ్రైవ్ కనెక్ట్ చేయి",
     driveOk:"గూగుల్ డ్రైవ్ కనెక్ట్ అయింది (Shop_Debt_Ledger_Data)",
     driveReq:"ఒక్కసారి మీ Google Apps Script URL నమోదు చేయండి — అన్ని వివరాలు మీ గూగుల్ డ్రైవ్‌లో సేవ్ అవుతాయి.",
-    flip:"కెమెరా మార్చు", snap:"ఫోటో తీయి", voiceHint:"వస్తువులు చెప్పడానికి పేరు పక్కన మైక్ నొక్కండి",
-    faceReading:"ముఖం వివరాలు సేకరిస్తోంది...", faceAdded:"ముఖం కోణం సేవ్ అయింది", faceNotFound:"ఫోటోలో ముఖం స్పష్టంగా లేదు — వెలుతురులో తీయండి",
-    anglesCount:"సేవ్ అయిన ముఖం కోణాలు", noFaceCam:"ముఖం స్పష్టంగా కనిపించలేదు. మళ్ళీ ప్రయత్నించండి."
+    flip:"కెమెరా మార్చు", snap:"ఫోటో తీయి", noFaceCam:"ముఖం స్పష్టంగా కనిపించలేదు. మళ్ళీ ప్రయత్నించండి."
   }
 };
 const state = {
@@ -158,7 +157,7 @@ const state = {
   settings:{ lang:"en", theme:"dark", bgColor:"", bgImage:"", ov:0.65, textColor:"", clientId:"" },
   families:[], members:[], txs:[], rates:[], oos:[]
 };
-let driveConnected = false, stream = null, facing = "user", rec = null, isSaving = false;
+let driveConnected = false, stream = null, facing = "user", isSaving = false;
 let pendingOtp = "", otpExpiry = 0, clientIdUnlocked = false;
 
 const t = k => (L[state.settings.lang] && L[state.settings.lang][k]) || L.en[k] || k;
@@ -255,7 +254,7 @@ const totBal = () => state.members.reduce((s, m) => s + memBal(m.id), 0);
 
 function matchQuery(obj, q, field = "name") {
   if (!q) return true;
-  const vals = [obj[field], obj[field + "_en"], obj[field + "_te"]].filter(Boolean).map(v => v.toLowerCase());
+  const vals = [obj[field], obj[field + "_en"], obj[field + "_te"], ...(obj.voiceAliases || [])].filter(Boolean).map(v => v.toLowerCase());
   return vals.some(v => v.includes(q));
 }
 
@@ -331,7 +330,7 @@ function renderAddItems(m) {
     return el("option", { value:dText(x, "name") }, dText(f, "name") + " • " + dText(f, "village"));
   }));
   const nameIn = el("input", { id:"aiMemName", list:"memDl", placeholder:t("memName"), value:preMem ? dText(preMem, "name") : "", style:"margin:0;" });
-  const itemsIn = el("textarea", { id:"aiItemsBox", rows:"4", placeholder:t("itemsPh") });
+  const itemsIn = el("textarea", { id:"aiItemsBox", rows:"4", placeholder:t("itemsPh"), style:"margin:0;" });
   const amtIn = el("input", { id:"aiAmtBox", type:"number", placeholder:"0" });
   const saveBtn = el("button", { class:"btn", disabled:true }, t("save"));
 
@@ -344,24 +343,48 @@ function renderAddItems(m) {
   amtIn.oninput = validateAddItems;
   validateAddItems();
 
-  const micBtn = el("button", { class:"icon-btn", style:"padding:10px 12px;", title:"Dictate Items", onclick:() => dictateToAddItems(itemsIn, amtIn, nameIn, micBtn, validateAddItems) }, "🎙️");
+  // Separate Mic 1: ONLY for Member Name
+  const nameMicBtn = el("button", {
+    class:"icon-btn", style:"padding:10px 12px;", title:"Speak Member Name",
+    onclick:() => window.listenSpeech(nameMicBtn, async (spoken) => {
+      const matched = (typeof window.findBestMemberMatch === "function") ? await window.findBestMemberMatch(spoken) : null;
+      nameIn.value = matched ? dText(matched, "name") : spoken;
+      validateAddItems();
+    })
+  }, "🎙️");
+
+  // Separate Mic 2: ONLY for Items List (writes exact spoken words & auto-sums any numbers)
+  const itemsMicBtn = el("button", {
+    class:"icon-btn", style:"padding:10px 12px;", title:"Speak Items & Prices",
+    onclick:() => window.listenSpeech(itemsMicBtn, (spoken) => {
+      const parts = spoken.split(/,| and | మరియు /i).map(s => s.trim()).filter(Boolean);
+      itemsIn.value = (itemsIn.value ? itemsIn.value + "\n" : "") + parts.map(p => "• " + p).join("\n");
+      const nums = itemsIn.value.match(/\d+(\.\d+)?/g);
+      if (nums) amtIn.value = nums.reduce((s, n) => s + parseFloat(n), 0);
+      validateAddItems();
+    })
+  }, "🎙️");
+
   const scanBtn = el("button", { class:"icon-btn", style:"padding:10px 12px;", title:t("scanFace"), onclick:openScan }, "📷");
   const fileIn = el("input", { type:"file", accept:"image/*", capture:"environment" });
   fileIn.onchange = async e => { if (e.target.files[0]) photo = await compress(e.target.files[0], 720, 0.7); };
-
   saveBtn.onclick = () => runSingleSave(saveBtn, async () => {
     if (!requireDrive()) return;
     const mn = nameIn.value.trim(), amt = parseFloat(amtIn.value);
     if (!mn || isNaN(amt) || amt <= 0) return;
 
-    let mem = state.members.find(x => [x.name, x.name_en, x.name_te].filter(Boolean).some(n => n.toLowerCase() === mn.toLowerCase()));
+    const bName = await biText(mn);
+    let mem = state.members.find(x =>
+      [x.name, x.name_en, x.name_te].filter(Boolean).some(n =>
+        [mn.toLowerCase(), bName.en.toLowerCase(), bName.te.toLowerCase()].includes(n.toLowerCase())
+      )
+    );
     if (!mem) {
       let gf = state.families.find(f => (f.name_en || f.name) === "General");
       if (!gf) {
         gf = { id:"f_gen", name:"General", name_en:"General", name_te:"సాధారణ", village:"Local", village_en:"Local", village_te:"స్థానిక" };
         state.families.push(gf);
       }
-      const bName = await biText(mn);
       mem = { id:"m_"+Date.now(), famId:gf.id, name:mn, name_en:bName.en, name_te:bName.te, phone:"", photo:"", descriptors:[], driveId:"" };
       state.members.push(mem);
     }
@@ -381,10 +404,9 @@ function renderAddItems(m) {
   m.appendChild(dl);
   m.appendChild(el("div", { class:"card" }, [
     el("label", null, t("memName")),
-    el("div", { style:"display:flex;gap:6px;align-items:center;margin:6px 0 12px;" }, [nameIn, micBtn, scanBtn]),
-    el("div", { class:"dash-sub", style:"margin:-6px 0 10px;" }, "🎙️ " + t("voiceHint")),
+    el("div", { style:"display:flex;gap:6px;align-items:center;margin:6px 0 12px;" }, [nameIn, nameMicBtn, scanBtn]),
     el("label", null, t("itemsList")),
-    itemsIn,
+    el("div", { style:"display:flex;gap:6px;align-items:flex-start;margin:6px 0 12px;" }, [itemsIn, itemsMicBtn]),
     el("label", null, t("amt")),
     amtIn,
     el("label", null, t("photoOpt")),
@@ -443,7 +465,6 @@ function renderVillageDebt(m) {
     m.appendChild(fCard);
   });
 }
-
 function renderMemLedger(m) {
   const mem = state.members.find(x => x.id === state.memId);
   if (!mem) return navigate("debt", null, true);
@@ -630,6 +651,7 @@ function renderSettings(m) {
   sel.value = state.settings.lang;
   const bgIn = el("input", { type:"color", value:state.settings.bgColor || (state.settings.theme==="dark"?"#0f172a":"#f1f5f9"), oninput:e => setOpt("bgColor", e.target.value, true) });
   const txtIn = el("input", { type:"color", value:state.settings.textColor || (state.settings.theme==="dark"?"#f8fafc":"#0f172a"), oninput:e => setOpt("textColor", e.target.value, true) });
+
   const ac = el("div", { class:"card" }, [
     el("label", null, t("lang")), sel,
     el("label", null, t("theme")), el("div", { class:"grid2", style:"margin:6px 0 12px;" }, [
@@ -648,20 +670,12 @@ function renderSettings(m) {
   ac.appendChild(el("button", { class:"btn btn-out btn-sm", style:"width:100%;", onclick:resetTheme }, "↺ " + t("resetCol")));
   m.appendChild(ac);
 
-  const curGKey = (typeof window.getGeminiKey === "function") ? window.getGeminiKey() : "";
-  const gKeyIn = el("input", { type:"password", placeholder:"Paste Gemini API Key (Telugu Voice & Auto-Translate)", value:curGKey });
   m.appendChild(el("div", { class:"card" }, [
-    el("label", null, "🎙️ Telugu Voice & Auto-Translation Key"),
-    gKeyIn,
-    el("div", { class:"grid2" }, [
-      el("button", { class:"btn btn-grn btn-sm", style:"width:100%;", onclick:() => {
-        if (typeof window.setGeminiKey === "function") window.setGeminiKey(gKeyIn.value);
-        skyBanner("Voice & Translation Key Saved!");
-      } }, "💾 Save Key"),
-      el("button", { class:"btn btn-out btn-sm", style:"width:100%;", onclick:() => {
-        if (typeof window.translateAllExistingData === "function") window.translateAllExistingData();
-      } }, "🔄 Translate Old Names")
-    ])
+    el("label", null, "🌐 Bilingual Name Sync (English ↔ తెలుగు)"),
+    el("div", { class:"dash-sub", style:"margin:4px 0 10px;" }, "Convert any older names or notes into both Telugu & English."),
+    el("button", { class:"btn btn-out btn-sm", style:"width:100%;", onclick:() => {
+      if (typeof window.translateAllExistingData === "function") window.translateAllExistingData();
+    } }, "🔄 Translate Old Names")
   ]));
 
   const cid = state.settings.clientId;
@@ -841,13 +855,11 @@ function openMem(mid, prePhoto, preVil) {
   const vIn = el("input", { value:fam ? dText(fam, "village") : (preVil || "") });
   const fIn = el("input", { value:fam ? dText(fam, "name") : "" });
   const pIn = el("input", { value:ex ? ex.phone : "" });
-  const angleStatus = el("div", { class:"dash-sub", style:"margin:-6px 0 10px;color:var(--acc);" },
-    "🧬 " + t("anglesCount") + ": " + descriptors.length + " / 3"
+  const faceStatus = el("div", { class:"dash-sub", style:"margin:6px 0 12px;color:var(--acc);" },
+    descriptors.length ? "✅ Face ID Ready (" + descriptors.length + " angles)" : "🧬 Face ID not set yet"
   );
 
-  const file = el("input", { type:"file", accept:"image/*", capture:"user" });
   const saveBtn = el("button", { class:"btn", disabled:true }, t("saveMem"));
-
   const validateMem = () => {
     saveBtn.disabled = !nIn.value.trim() || !vIn.value.trim() || !fIn.value.trim();
   };
@@ -857,33 +869,26 @@ function openMem(mid, prePhoto, preVil) {
   validateMem();
 
   if (prePhoto && typeof window.extractFaceDescriptor === "function") {
-    angleStatus.textContent = "⏳ " + t("faceReading");
     window.extractFaceDescriptor(prePhoto).then(desc => {
       if (desc) {
-        descriptors.push(desc);
-        angleStatus.textContent = "✅ " + t("anglesCount") + ": " + descriptors.length + " / 3";
-      } else {
-        angleStatus.textContent = "⚠️ " + t("faceNotFound");
+        descriptors = [desc];
+        faceStatus.textContent = "✅ Face ID Ready (1 angle)";
       }
     });
   }
 
-  file.onchange = async e => {
-    if (!e.target.files[0]) return;
-    const newImg = await compress(e.target.files[0], 640, 0.85);
-    photo = newImg;
-    if (typeof window.extractFaceDescriptor === "function") {
-      angleStatus.textContent = "⏳ " + t("faceReading");
-      const desc = await window.extractFaceDescriptor(newImg);
-      if (desc) {
-        if (descriptors.length >= 3) descriptors.shift();
-        descriptors.push(desc);
-        angleStatus.textContent = "✅ " + t("faceAdded") + " (" + descriptors.length + " / 3)";
-      } else {
-        angleStatus.textContent = "⚠️ " + t("faceNotFound");
+  const faceIdBtn = el("button", {
+    class:"btn btn-out", type:"button", style:"margin:6px 0;",
+    onclick:() => {
+      if (typeof window.openFaceIdEnroll === "function") {
+        window.openFaceIdEnroll((result) => {
+          photo = result.photo || photo;
+          descriptors = result.descriptors || descriptors;
+          openMemWithData(ex, nIn.value, vIn.value, fIn.value, pIn.value, photo, descriptors);
+        });
       }
     }
-  };
+  }, "🧬 " + t("capFace"));
 
   saveBtn.onclick = () => runSingleSave(saveBtn, async () => {
     if (!requireDrive()) return;
@@ -922,14 +927,15 @@ function openMem(mid, prePhoto, preVil) {
     closeModal();
     render();
   });
+
   const nodes = [
     el("h3", { style:"margin-top:0;" }, ex ? t("editMem") : t("addMem")),
     el("label", null, t("memName")), nIn,
     el("label", null, t("vilName")), vIn,
     el("label", null, t("famName")), fIn,
     el("label", null, t("phoneOpt")), pIn,
-    el("label", null, t("capFace")), file,
-    angleStatus
+    faceIdBtn,
+    faceStatus
   ];
   if (photo || descriptors.length > 0) {
     nodes.push(el("div", { style:"margin-bottom:10px;display:flex;align-items:center;" }, [
@@ -937,11 +943,9 @@ function openMem(mid, prePhoto, preVil) {
       el("button", { class:"btn btn-red btn-sm", style:photo ? "margin-left:8px;" : "", onclick:async () => {
         if (!requireDrive()) return;
         if (ex && ex.driveId) await driveDelete(ex.driveId);
-        photo = "";
-        descriptors = [];
-        if (ex) { ex.photo = ""; ex.descriptors = []; ex.sig = ""; ex.driveId = ""; await saveDrive(); }
-        closeModal();
-        render();
+        photo = ""; descriptors = [];
+        if (ex) { ex.photo = ""; ex.descriptors = []; ex.driveId = ""; await saveDrive(); }
+        closeModal(); render();
       } }, t("remPhoto"))
     ]));
   }
@@ -952,15 +956,28 @@ function openMem(mid, prePhoto, preVil) {
   showModal(nodes);
 }
 
+function openMemWithData(ex, nameVal, vilVal, famVal, phoneVal, photo, descriptors) {
+  openMem(ex ? ex.id : null, photo, vilVal);
+  const modalInputs = document.querySelectorAll("#modalBox input");
+  if (modalInputs[0]) modalInputs[0].value = nameVal;
+  if (modalInputs[1]) modalInputs[1].value = vilVal;
+  if (modalInputs[2]) modalInputs[2].value = famVal;
+  if (modalInputs[3]) modalInputs[3].value = phoneVal;
+  if (modalInputs[0]) modalInputs[0].dispatchEvent(new Event("input"));
+  const statusDiv = document.querySelector("#modalBox .dash-sub");
+  if (statusDiv && descriptors.length) statusDiv.textContent = "✅ Face ID Ready (" + descriptors.length + " angles)";
+}
+
 function openScan() {
   const vid = el("video", { id:"vid", autoplay:"true", playsinline:"true", muted:"true" });
+  const camControls = el("div", { id:"scanCamControls", class:"grid2", style:"margin:10px 0;" }, [
+    el("button", { class:"btn btn-out", onclick:() => { facing = facing==="user"?"environment":"user"; startCam(); } }, "🔄 " + t("flip")),
+    el("button", { class:"btn", onclick:snapFace }, "📸 " + t("snap"))
+  ]);
   showModal([
     el("h3", { style:"margin-top:0;" }, "📷 " + t("scanFace")),
     vid,
-    el("div", { class:"grid2", style:"margin:10px 0;" }, [
-      el("button", { class:"btn btn-out", onclick:() => { facing = facing==="user"?"environment":"user"; startCam(); } }, "🔄 " + t("flip")),
-      el("button", { class:"btn", onclick:snapFace }, "📸 " + t("snap"))
-    ]),
+    camControls,
     el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel"))
   ]);
   startCam();
@@ -968,28 +985,36 @@ function openScan() {
 
 async function startCam() { stopCam(); try { stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:facing } }); document.getElementById("vid").srcObject = stream; } catch(e){} }
 function stopCam() { if (stream) { stream.getTracks().forEach(x => x.stop()); stream = null; } }
+
 function snapFace() {
-  const v = document.getElementById("vid"), c = document.createElement("canvas");
+  const v = document.getElementById("vid");
+  const c = document.createElement("canvas");
   c.width = 480;
   c.height = 480;
   c.getContext("2d").drawImage(v, 0, 0, 480, 480);
+  const dataUrl = c.toDataURL("image/jpeg", 0.85);
   stopCam();
-  matchFace(c.toDataURL("image/jpeg", 0.85));
+
+  // Immediately remove Switch Camera & Capture buttons and show captured snapshot
+  showModal([
+    el("h3", { style:"margin-top:0;" }, "🔍 " + (state.settings.lang === "te" ? "ముఖాన్ని పోల్చుతోంది..." : "Matching face...")),
+    el("img", { src:dataUrl, style:"width:100%;border-radius:12px;margin-bottom:10px;" }),
+    el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel"))
+  ]);
+
+  matchFace(dataUrl);
 }
 
 async function matchFace(url) {
-  skyBanner(state.settings.lang === "te" ? "🔍 ముఖాన్ని పోల్చుతోంది..." : "🔍 Matching face...");
   let hits = [];
 
   if (typeof window.findMatchingMembers === "function") {
     const res = await window.findMatchingMembers(url, 0.55);
-    document.getElementById("skyBar").style.display = "none";
     if (res.error === "no_face_detected") {
+      closeModal();
       return skyBanner(t("noFaceCam"));
     }
     hits = res.hits || [];
-  } else {
-    document.getElementById("skyBar").style.display = "none";
   }
 
   if (hits.length >= 2) {
@@ -1159,34 +1184,6 @@ function openAddOos() {
       saveBtn
     ])
   ]);
-}
-
-function dictateToAddItems(itemsIn, amtIn, nameIn, btn, onChangeCb) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return skyBanner("Use the red mic button at bottom-right for Telugu voice on Android & iPhone.");
-  if (rec) { try { rec.stop(); } catch(e){} rec = null; return; }
-  rec = new SR();
-  rec.lang = state.settings.lang === "te" ? "te-IN" : "en-IN";
-  btn.classList.add("listening");
-  skyBanner(state.settings.lang === "te" ? "🎙️ మాట్లాడండి..." : "🎙️ Listening...");
-  rec.onresult = e => {
-    const clean = e.results[0][0].transcript.trim();
-    document.getElementById("skyBar").style.display = "none";
-    const matchedMem = state.members.find(m => [m.name, m.name_en, m.name_te].filter(Boolean).some(n => n.toLowerCase() === clean.toLowerCase()));
-    if (matchedMem && !nameIn.value.trim()) {
-      nameIn.value = dText(matchedMem, "name");
-      if (onChangeCb) onChangeCb();
-      return;
-    }
-    const parts = clean.split(/,| and | మరియు /i).map(s => s.trim()).filter(Boolean);
-    itemsIn.value = (itemsIn.value ? itemsIn.value + "\n" : "") + parts.map(p => "• " + p).join("\n");
-    const nums = itemsIn.value.match(/\d+(\.\d+)?/g);
-    if (nums) amtIn.value = nums.reduce((s, n) => s + parseFloat(n), 0);
-    if (onChangeCb) onChangeCb();
-  };
-  rec.onerror = err => skyBanner("Mic error: " + err.error);
-  rec.onend = () => { rec = null; btn.classList.remove("listening"); };
-  try { rec.start(); } catch(e) { skyBanner("Mic busy, try again."); }
 }
 
 async function gasCall(body) {
