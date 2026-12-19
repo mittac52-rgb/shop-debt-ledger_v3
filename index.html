@@ -159,7 +159,7 @@ const state = {
   settings:{ lang:"en", theme:"dark", bgColor:"", bgImage:"", ov:0.65, textColor:"", clientId:"" },
   families:[], members:[], txs:[], rates:[], oos:[]
 };
-let driveConnected = false, stream = null, facing = "user", isSaving = false;
+let driveConnected = false, stream = null, facing = "environment", isSaving = false;
 let pendingOtp = "", otpExpiry = 0, clientIdUnlocked = false;
 
 const t = k => (L[state.settings.lang] && L[state.settings.lang][k]) || L.en[k] || k;
@@ -1424,9 +1424,8 @@ applyTheme();
 render();
 if (state.settings.clientId) connectDrive();
 </script>
-
-<script src="face.js?v=8"></script>
-<script src="voice.js?v=8"></script>
+<script src="face.js?v=11"></script>
+<script src="voice.js?v=11"></script>
 </body>
 </html>
 
