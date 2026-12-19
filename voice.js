@@ -99,16 +99,6 @@ window.findBestMemberMatch = async function(spoken) {
   }
   return bestScore >= 0.68 ? bestMem : null;
 };
-// Auto-fill price from saved Rates if an item is spoken without a number
-window.enrichItemWithSavedRate = function(itemPhrase) {
-  if (/\d/.test(itemPhrase)) return itemPhrase;
-  const clean = itemPhrase.toLowerCase().trim();
-  const rate = state.rates.find(r =>
-    [r.name, r.name_en, r.name_te].filter(Boolean).some(n => similarityScore(clean, n) >= 0.78)
-  );
-  return rate ? `${itemPhrase} ${rate.price}` : itemPhrase;
-};
-
 // 5. One-Click Backfill for Existing Old Names in Google Drive
 window.translateAllExistingData = async function() {
   skyBanner(state.settings.lang === "te" ? "⏳ పాత పేర్లను తెలుగు/ఇంగ్లీషులోకి మారుస్తోంది..." : "⏳ Translating existing names to Telugu & English...");
@@ -135,7 +125,7 @@ window.translateAllExistingData = async function() {
   skyBanner(state.settings.lang === "te" ? "✅ అన్ని పాత పేర్లు రెండు భాషల్లోకి మార్చబడ్డాయి!" : "✅ All existing names & notes translated!");
 };
 
-// 6. Dedicated Speech Recognition Helper (Accepts any new Telugu words)
+// 6. Dedicated Speech Recognition Helper (Auto-stops after 5s if no speech)
 window.listenSpeech = function(btn, onTextReady, forceLang) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return skyBanner("Speech recognition not supported on this browser.");
@@ -158,10 +148,20 @@ window.listenSpeech = function(btn, onTextReady, forceLang) {
   rec.interimResults = false;
   rec.maxAlternatives = 1;
 
+  let gotResult = false;
+  const silenceTimer = setTimeout(() => {
+    if (!gotResult && activeRec === rec) {
+      try { rec.stop(); } catch (e) {}
+      skyBanner(langCode === "te-IN" ? "⏱️ శబ్దం వినిపించలేదు — మైక్ ఆఫ్ చేయబడింది." : "⏱️ No speech detected — mic turned off.");
+    }
+  }, 5000);
+
   if (btn) btn.classList.add("listening");
-  skyBanner(langCode === "te-IN" ? "🎙️ తెలుగులో మాట్లాడండి..." : "🎙️ Speak now...");
+  skyBanner(langCode === "te-IN" ? "🎙️ 5 సెకన్లలో తెలుగులో మాట్లాడండి..." : "🎙️ Speak within 5 seconds...");
 
   rec.onresult = async (e) => {
+    gotResult = true;
+    clearTimeout(silenceTimer);
     const rawTranscript = e.results[0][0].transcript.trim();
     const normalized = window.normalizeTeluguNumbers(rawTranscript);
     document.getElementById("skyBar").style.display = "none";
@@ -169,16 +169,20 @@ window.listenSpeech = function(btn, onTextReady, forceLang) {
   };
 
   rec.onerror = (err) => {
-    skyBanner(state.settings.lang === "te" ? "మైక్ లోపం: మళ్ళీ ప్రయత్నించండి (" + err.error + ")" : "Mic error: " + err.error);
+    clearTimeout(silenceTimer);
+    if (err.error !== "aborted") {
+      skyBanner(state.settings.lang === "te" ? "మైక్ లోపం: మళ్ళీ ప్రయత్నించండి (" + err.error + ")" : "Mic error: " + err.error);
+    }
   };
 
   rec.onend = () => {
+    clearTimeout(silenceTimer);
     if (btn) btn.classList.remove("listening");
     activeRec = null;
     activeBtn = null;
   };
 
-  try { rec.start(); } catch (e) { skyBanner("Mic busy, tap again."); }
+  try { rec.start(); } catch (e) { clearTimeout(silenceTimer); skyBanner("Mic busy, tap again."); }
 };
 
 // 7. Floating Global Telugu Voice Assistant Button
@@ -188,7 +192,7 @@ function initFloatingAssistant() {
   btn.id = "globalVoiceBtn";
   btn.innerHTML = "🎙️";
   btn.title = "Telugu Voice Assistant";
-  btn.style.cssText = "position:fixed;bottom:74px;right:16px;z-index:42;width:56px;height:56px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-size:1.5rem;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;";
+  btn.style.cssText = "position:fixed;bottom:20px;right:16px;z-index:42;width:56px;height:56px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-size:1.5rem;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;";
   btn.onclick = () => {
     window.listenSpeech(btn, async (spoken) => {
       await handleGlobalTeluguCommand(spoken);
@@ -196,6 +200,7 @@ function initFloatingAssistant() {
   };
   document.body.appendChild(btn);
 }
+
 async function handleGlobalTeluguCommand(spoken) {
   const q = spoken.toLowerCase();
 
