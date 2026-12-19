@@ -119,111 +119,123 @@ window.translateAllExistingData = async function() {
   skyBanner(state.settings.lang === "te" ? "✅ అన్ని పాత పేర్లు రెండు భాషల్లోకి మార్చబడ్డాయి!" : "✅ All existing names & notes translated!");
 };
 
-window.listenSpeech = function(btn, onTextReady, forceLang) {
+window.listenSpeech = function(btn, onTextReady) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return skyBanner("Speech recognition not supported on this browser.");
 
-  // If a mic session is already running, stop it cleanly first
+  // Immediately stop and clear any active session with zero gap
   if (activeRec) {
-    const oldRec = activeRec;
+    const old = activeRec;
     activeRec = null;
     if (activeBtn) activeBtn.classList.remove("listening");
     const wasSame = activeBtn === btn;
     activeBtn = null;
-    try { oldRec.stop(); } catch (e) {}
+    try { old.abort(); } catch (e) {}
     if (typeof hideSkyBanner === "function") hideSkyBanner();
     if (wasSame) return;
   }
 
   const startWithLang = (langCode, isFallback) => {
-    // Small 150ms delay lets mobile OS release the previous audio stream cleanly
-    setTimeout(() => {
-      const rec = new SR();
-      activeRec = rec;
-      activeBtn = btn;
+    const rec = new SR();
+    activeRec = rec;
+    activeBtn = btn;
 
-      rec.lang = langCode;
-      rec.interimResults = true;
-      rec.continuous = false;
-      rec.maxAlternatives = 1;
+    rec.lang = langCode;
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
 
-      let heardSomething = false;
-      let finalTranscript = "";
-      let retriedFallback = false;
+    let heardSomething = false;
+    let handled = false;
+    let retriedFallback = false;
 
-      const silenceTimer = setTimeout(() => {
-        if (!heardSomething && activeRec === rec) {
-          try { rec.stop(); } catch (e) {}
-          skyBanner(state.settings.lang === "te" ? "⏱️ శబ్దం వినిపించలేదు — మైక్ ఆఫ్ చేయబడింది." : "⏱️ No speech detected — mic turned off.");
-        }
-      }, 5000);
-
-      if (btn) btn.classList.add("listening");
-      skyBanner(state.settings.lang === "te" ? "🎙️ మాట్లాడండి (వింటున్నాను)..." : "🎙️ Listening... speak now");
-
-      rec.onspeechstart = () => {
-        heardSomething = true;
-        clearTimeout(silenceTimer);
-        skyBanner(state.settings.lang === "te" ? "🗣️ వింటున్నాను..." : "🗣️ Hearing you...");
-      };
-
-      rec.onresult = (e) => {
-        heardSomething = true;
-        clearTimeout(silenceTimer);
-        let interim = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          if (e.results[i].isFinal) finalTranscript += e.results[i][0].transcript;
-          else interim += e.results[i][0].transcript;
-        }
-        const preview = (finalTranscript || interim).trim();
-        if (preview) skyBanner("🎙️ " + preview);
-      };
-
-      rec.onerror = (err) => {
-        clearTimeout(silenceTimer);
-        if (!isFallback && langCode === "te-IN" && (err.error === "service-not-allowed" || err.error === "language-not-supported")) {
-          retriedFallback = true;
-          activeRec = null;
-          startWithLang("en-IN", true);
-          return;
-        }
-        if (err.error !== "aborted" && err.error !== "no-speech") {
-          skyBanner("Mic error: " + err.error);
-        } else if (err.error === "no-speech") {
-          skyBanner(state.settings.lang === "te" ? "⏱️ శబ్దం వినిపించలేదు — మైక్ ఆఫ్ చేయబడింది." : "⏱️ No speech detected — mic turned off.");
-        }
-      };
-
-      rec.onend = async () => {
-        clearTimeout(silenceTimer);
-        if (retriedFallback) return;
-        if (btn) btn.classList.remove("listening");
-        if (activeRec === rec) {
-          activeRec = null;
-          activeBtn = null;
-        }
-
-        const clean = finalTranscript.trim();
-        if (clean) {
-          if (typeof hideSkyBanner === "function") hideSkyBanner();
-          const normalized = window.normalizeTeluguNumbers(clean);
-          await onTextReady(normalized, clean);
-        }
-      };
-
-      try {
-        rec.start();
-      } catch (e) {
-        clearTimeout(silenceTimer);
-        if (btn) btn.classList.remove("listening");
+    const releaseMic = () => {
+      clearTimeout(silenceTimer);
+      if (btn) btn.classList.remove("listening");
+      if (activeRec === rec) {
         activeRec = null;
         activeBtn = null;
-        skyBanner("Mic busy, tap again.");
       }
-    }, 150);
+      try { rec.stop(); } catch (e) {}
+    };
+
+    const silenceTimer = setTimeout(() => {
+      if (!heardSomething && !handled && activeRec === rec) {
+        releaseMic();
+        skyBanner(state.settings.lang === "te" ? "⏱️ శబ్దం వినిపించలేదు — మైక్ ఆఫ్ చేయబడింది." : "⏱️ No speech detected — mic turned off.");
+      }
+    }, 5000);
+
+    if (btn) btn.classList.add("listening");
+    skyBanner(state.settings.lang === "te" ? "🎙️ మాట్లాడండి..." : "🎙️ Listening...");
+
+    rec.onspeechstart = () => {
+      heardSomething = true;
+      clearTimeout(silenceTimer);
+    };
+
+    rec.onresult = async (e) => {
+      heardSomething = true;
+      clearTimeout(silenceTimer);
+      let interim = "";
+      let finalStr = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalStr += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+
+      const preview = (finalStr || interim).trim();
+      if (preview) skyBanner("🎙️ " + preview);
+
+      // Immediately release mic and process as soon as final phrase arrives
+      if (finalStr.trim() && !handled) {
+        handled = true;
+        releaseMic();
+        if (typeof hideSkyBanner === "function") hideSkyBanner();
+
+        const normalized = window.normalizeTeluguNumbers(finalStr.trim());
+        const b = await window.bilingualize(normalized);
+        const targetText = state.settings.lang === "te" ? (b.te || normalized) : (b.en || normalized);
+        await onTextReady(targetText, normalized);
+      }
+    };
+
+    rec.onerror = (err) => {
+      clearTimeout(silenceTimer);
+      if (!isFallback && langCode === "te-IN" && (err.error === "service-not-allowed" || err.error === "language-not-supported")) {
+        retriedFallback = true;
+        activeRec = null;
+        startWithLang("en-IN", true);
+        return;
+      }
+      releaseMic();
+      if (err.error !== "aborted" && err.error !== "no-speech") {
+        skyBanner("Mic error: " + err.error);
+      } else if (err.error === "no-speech") {
+        skyBanner(state.settings.lang === "te" ? "⏱️ శబ్దం వినిపించలేదు — మైక్ ఆఫ్ చేయబడింది." : "⏱️ No speech detected — mic turned off.");
+      }
+    };
+
+    rec.onend = () => {
+      clearTimeout(silenceTimer);
+      if (retriedFallback) return;
+      if (btn) btn.classList.remove("listening");
+      if (activeRec === rec) {
+        activeRec = null;
+        activeBtn = null;
+      }
+    };
+
+    try {
+      rec.start();
+    } catch (e) {
+      releaseMic();
+      skyBanner("Mic busy, tap again.");
+    }
   };
 
-  const initialLang = forceLang || (state.settings.lang === "te" ? "te-IN" : "en-IN");
+  // Always follow the app's selected language setting
+  const initialLang = state.settings.lang === "te" ? "te-IN" : "en-IN";
   startWithLang(initialLang, false);
 };
 
@@ -233,12 +245,12 @@ function initFloatingAssistant() {
   const btn = document.createElement("button");
   btn.id = "globalVoiceBtn";
   btn.innerHTML = "🎙️";
-  btn.title = "Telugu Voice Assistant";
+  btn.title = "Voice Assistant";
   btn.style.cssText = "position:fixed;bottom:20px;right:16px;z-index:42;width:56px;height:56px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-size:1.5rem;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;";
   btn.onclick = () => {
     window.listenSpeech(btn, async (spoken) => {
       await handleGlobalTeluguCommand(spoken);
-    }, "te-IN");
+    });
   };
   document.body.appendChild(btn);
 }
