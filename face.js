@@ -229,7 +229,7 @@ window.openFaceIdEnroll = async function(onComplete) {
   requestAnimationFrame(loop);
 };
 
-window.findMatchingMembers = async function(scannedDataUrl, threshold = 0.55) {
+window.findMatchingMembers = async function(scannedDataUrl, threshold = 0.46) {
   try {
     const queryDesc = await window.extractFaceDescriptor(scannedDataUrl);
     if (!queryDesc) return { error: "no_face_detected", hits: [] };
@@ -260,7 +260,8 @@ window.findMatchingMembers = async function(scannedDataUrl, threshold = 0.55) {
     }
 
     scoredHits.sort((a, b) => a.distance - b.distance);
-    return { error: null, hits: scoredHits.map(h => h.member) };
+    // Return only the single closest matched person
+    return { error: null, hits: scoredHits.length ? [scoredHits[0].member] : [] };
   } catch (e) {
     return { error: "scan_error", hits: [] };
   }
