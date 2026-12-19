@@ -1,8 +1,22 @@
 // face.js — Instant Face ID & Matcher (Android & iPhone)
 
-const MODEL_URL = "https://jsdelivr.net";
+const CDN_BASE = "https://" + "cdn.jsdelivr.net/npm/@vladmandic/face-api";
+const FACE_SCRIPT_URL = CDN_BASE + "/dist/face-api.js";
+const MODEL_URL = CDN_BASE + "/model/";
 let modelsLoaded = false;
 let loadingPromise = null;
+
+function loadFaceScript() {
+  return new Promise((resolve, reject) => {
+    if (window.faceapi) return resolve(window.faceapi);
+    const s = document.createElement("script");
+    s.src = FACE_SCRIPT_URL;
+    s.async = true;
+    s.onload = () => window.faceapi ? resolve(window.faceapi) : reject(new Error("faceapi missing"));
+    s.onerror = () => reject(new Error("Script load failed"));
+    document.head.appendChild(s);
+  });
+}
 
 async function ensureFaceModels() {
   if (modelsLoaded && window.faceapi) return true;
@@ -10,16 +24,11 @@ async function ensureFaceModels() {
 
   loadingPromise = (async () => {
     try {
-      // Wait up to 8 seconds for window.faceapi if script is still downloading
-      for (let i = 0; i < 40 && !window.faceapi; i++) {
-        await new Promise(r => setTimeout(r, 200));
-      }
-      if (!window.faceapi) return false;
-
+      const api = await loadFaceScript();
       await Promise.all([
-        window.faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-        window.faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
-        window.faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        api.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        api.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+        api.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
       ]);
       modelsLoaded = true;
       return true;
@@ -32,6 +41,7 @@ async function ensureFaceModels() {
 
   return loadingPromise;
 }
+
 
 setTimeout(() => { ensureFaceModels(); }, 1000);
 
