@@ -43,7 +43,19 @@
     #drawer { position:fixed; top:0; right:-275px; width:260px; height:100%; background:var(--bg); border-left:1px solid var(--bdr); z-index:50; padding:18px 14px; transition:right .2s; display:flex; flex-direction:column; gap:6px; }
     #drawer.open { right:0; }
     .nav-btn { text-align:left; padding:12px 14px; border-radius:12px; border:none; background:transparent; color:var(--txt); font-size:.98rem; font-weight:600; cursor:pointer; }
-    .listening { background:linear-gradient(135deg,#dc2626,#ea580c) !important; color:#fff !important; }
+    @keyframes micRipple {
+  0%   { transform: scale(1);   box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+  50%  { transform: scale(1.08); box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+  100% { transform: scale(1);   box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.listening {
+  background: linear-gradient(135deg, #dc2626, #ea580c) !important;
+  color: #fff !important;
+  border-color: #ef4444 !important;
+  animation: micRipple 1.15s infinite ease-in-out;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:60; display:none; align-items:center; justify-content:center; padding:16px; }
     .modal-bg.show { display:flex; }
     .modal-box { width:100%; max-width:440px; max-height:88vh; overflow-y:auto; background:var(--bg); border:1px solid var(--bdr); border-radius:18px; padding:18px; }
@@ -1458,8 +1470,8 @@ applyTheme();
 render();
 if (state.settings.clientId) connectDrive();
 </script>
-<script src="face.js?v=14"></script>
-<script src="voice.js?v=14"></script>
+<script src="face.js?v=15"></script>
+<script src="voice.js?v=15"></script>
 </body>
 </html>
 
