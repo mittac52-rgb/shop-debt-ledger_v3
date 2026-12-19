@@ -16,8 +16,8 @@
     #topWrap { position:sticky; top:0; z-index:30; background:var(--card); backdrop-filter:blur(12px); border-bottom:1px solid var(--bdr); }
     header { display:flex; align-items:center; justify-content:space-between; padding:12px 14px 8px; }
     header h1 { margin:0; font-size:1.1rem; }
-    #searchBar { padding:0 14px 10px; max-width:540px; margin:0 auto; }
-    #searchInput { width:100%; margin:0; border-radius:999px; padding:9px 14px; }
+    #searchBar { display:flex; align-items:center; gap:6px; padding:0 14px 10px; max-width:540px; margin:0 auto; }
+    #searchInput { flex:1; width:100%; margin:0; border-radius:999px; padding:9px 14px; }
     .icon-btn { background:transparent; border:1px solid var(--bdr); color:var(--txt); border-radius:10px; padding:8px 11px; font-size:1.05rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:5px; }
     main { padding:14px 14px 88px; max-width:540px; margin:0 auto; }
     .card { background:var(--card); backdrop-filter:blur(10px); border:1px solid var(--bdr); border-radius:16px; padding:16px; margin-bottom:12px; }
@@ -44,18 +44,11 @@
     #drawer.open { right:0; }
     .nav-btn { text-align:left; padding:12px 14px; border-radius:12px; border:none; background:transparent; color:var(--txt); font-size:.98rem; font-weight:600; cursor:pointer; }
     @keyframes micRipple {
-  0%   { transform: scale(1);   box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
-  50%  { transform: scale(1.08); box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
-  100% { transform: scale(1);   box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-}
-
-.listening {
-  background: linear-gradient(135deg, #dc2626, #ea580c) !important;
-  color: #fff !important;
-  border-color: #ef4444 !important;
-  animation: micRipple 1.15s infinite ease-in-out;
-  transition: transform 0.15s ease, background 0.15s ease;
-}
+      0%   { transform: scale(1);   box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+      50%  { transform: scale(1.08); box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { transform: scale(1);   box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .listening { background:linear-gradient(135deg,#dc2626,#ea580c) !important; color:#fff !important; border-color:#ef4444 !important; animation:micRipple 1.15s infinite ease-in-out; transition:transform .15s ease,background .15s ease; }
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:60; display:none; align-items:center; justify-content:center; padding:16px; }
     .modal-bg.show { display:flex; }
     .modal-box { width:100%; max-width:440px; max-height:88vh; overflow-y:auto; background:var(--bg); border:1px solid var(--bdr); border-radius:18px; padding:18px; }
@@ -65,12 +58,20 @@
     .profile-ph { width:54px; height:54px; border-radius:12px; border:1px solid var(--bdr); display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; }
     video { width:100%; border-radius:12px; background:#000; }
     .sky-bar { position:fixed; bottom:20px; left:12px; right:82px; max-width:450px; margin:0 auto; z-index:45; background:var(--bg); border:1px solid var(--acc); border-radius:14px; padding:12px 14px; display:none; }
+    .set-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--bdr); }
+    .set-row:last-child { border-bottom:none; }
+    .set-row label { margin:0; font-size:.92rem; }
+    .set-row select { width:auto; min-width:130px; margin:0; }
+    .set-row input[type="color"] { min-width:64px; width:64px; height:36px; padding:2px; margin:0; cursor:pointer; }
+    .toggle-pill { position:relative; width:52px; height:28px; border-radius:999px; border:1px solid var(--bdr); background:rgba(148,163,184,.28); cursor:pointer; transition:background .2s; flex-shrink:0; }
+    .toggle-pill.on { background:var(--grn); border-color:var(--grn); }
+    .toggle-knob { position:absolute; top:2px; left:2px; width:22px; height:22px; border-radius:50%; background:#fff; transition:transform .2s; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+    .toggle-pill.on .toggle-knob { transform:translateX(24px); }
   </style>
 </head>
 <body>
   <div id="bgLayer"></div>
   <div id="bgOverlay"></div>
-
   <div id="topWrap">
     <header>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -85,9 +86,9 @@
     </header>
     <div id="searchBar">
       <input id="searchInput" type="text" />
+      <button id="searchMicBtn" class="icon-btn" style="border-radius:50%;padding:8px 10px;" title="Voice Search">🎙️</button>
     </div>
   </div>
-
   <div id="drawerBg"></div>
   <aside id="drawer">
     <div class="row" style="margin-bottom:8px;">
@@ -102,13 +103,9 @@
     <button id="navHistory" class="nav-btn"></button>
     <button id="navSettings" class="nav-btn"></button>
   </aside>
-
   <main id="appMain"></main>
   <div id="skyBar" class="sky-bar"></div>
-
-  <div id="modalBg" class="modal-bg">
-    <div id="modalBox" class="modal-box"></div>
-  </div>
+  <div id="modalBg" class="modal-bg"><div id="modalBox" class="modal-box"></div></div>
 <script>
 const L = {
   en: {
@@ -172,7 +169,7 @@ const state = {
   families:[], members:[], txs:[], rates:[], oos:[]
 };
 let driveConnected = false, stream = null, facing = "environment", isSaving = false;
-let pendingOtp = "", otpExpiry = 0, clientIdUnlocked = false;
+let pendingOtp = "", otpExpiry = 0, clientIdUnlocked = false, onScanSelectCb = null, skyTimer = null;
 
 const t = k => (L[state.settings.lang] && L[state.settings.lang][k]) || L.en[k] || k;
 const dText = (obj, f = "name") => (typeof window.disp === "function") ? window.disp(obj, f) : ((obj && obj[f]) || "");
@@ -237,7 +234,6 @@ function applyTheme() {
 
 function toggleDrawer(o) { document.getElementById("drawer").classList.toggle("open", o); document.getElementById("drawerBg").style.display = o ? "block" : "none"; }
 
-// 1. Replace navigate() & goBack() in index.html:
 function navigate(v, param, skipPush) {
   if (!skipPush && (state.view !== v || state.memId !== param || state.selVillage !== param)) {
     state.navStack.push({ view: state.view, memId: state.memId, selVillage: state.selVillage });
@@ -286,12 +282,11 @@ function render() {
   const sBar = document.getElementById("searchBar");
   const sIn = document.getElementById("searchInput");
   const hideSearch = ["settings", "addItems", "mem"].includes(state.view);
-  sBar.style.display = hideSearch ? "none" : "block";
+  sBar.style.display = hideSearch ? "none" : "flex";
   if (state.view === "rates") sIn.placeholder = t("searchRatePh");
   else if (state.view === "oos") sIn.placeholder = t("searchOosPh");
   else if (state.view === "history") sIn.placeholder = t("searchHistPh");
   else sIn.placeholder = t("searchPh");
-
   const nh = document.getElementById("navHome");
   nh.style.display = state.view === "home" ? "none" : "block";
   nh.textContent = "🏠 " + t("home");
@@ -410,7 +405,11 @@ function renderAddItems(m) {
   const itemsMicBtn = el("button", {
     class:"icon-btn", style:"padding:10px 12px;", title:"Speak Items & Prices",
     onclick:() => window.listenSpeech(itemsMicBtn, (spoken) => {
-      const parts = spoken.split(/,| and | మరియు /i).map(s => s.trim()).filter(Boolean);
+      const parts = spoken
+        .replace(/(\d+(?:\.\d+)?)\s+(?=[^\d\s•,])/g, "$1\n")
+        .split(/\n|,| and | మరియు | ఇంకా | అలాగే /i)
+        .map(s => s.trim())
+        .filter(Boolean);
       itemsIn.value = (itemsIn.value ? itemsIn.value + "\n" : "") + parts.map(p => "• " + p).join("\n");
       const nums = itemsIn.value.match(/\d+(\.\d+)?/g);
       if (nums) amtIn.value = nums.reduce((s, n) => s + parseFloat(n), 0);
@@ -661,7 +660,6 @@ function renderRates(m) {
     ])
   ])));
 }
-
 function renderOos(m) {
   m.appendChild(el("div", { class:"row", style:"margin-bottom:12px;" }, [
     el("h2", { style:"margin:0;font-size:1.1rem;" }, "📦 " + t("oos")),
@@ -716,33 +714,127 @@ function renderHistory(m) {
   });
 }
 
+function makeToggle(isOn, onToggle) {
+  return el("button", {
+    type:"button",
+    class:"toggle-pill" + (isOn ? " on" : ""),
+    onclick:() => onToggle(!isOn)
+  }, [el("span", { class:"toggle-knob" })]);
+}
+
+async function checkMediaPerms() {
+  const res = { cam: localStorage.getItem("sdl_perm_cam") === "1", mic: localStorage.getItem("sdl_perm_mic") === "1" };
+  if (navigator.permissions && navigator.permissions.query) {
+    try {
+      const c = await navigator.permissions.query({ name: "camera" });
+      if (c.state === "granted") { res.cam = true; localStorage.setItem("sdl_perm_cam", "1"); }
+      else if (c.state === "denied") { res.cam = false; localStorage.removeItem("sdl_perm_cam"); }
+    } catch (e) {}
+    try {
+      const a = await navigator.permissions.query({ name: "microphone" });
+      if (a.state === "granted") { res.mic = true; localStorage.setItem("sdl_perm_mic", "1"); }
+      else if (a.state === "denied") { res.mic = false; localStorage.removeItem("sdl_perm_mic"); }
+    } catch (e) {}
+  }
+  return res;
+}
 function renderSettings(m) {
+  const isTe = state.settings.lang === "te";
   m.appendChild(el("h2", { style:"margin:4px 0 12px;font-size:1.1rem;" }, "⚙️ " + t("settings")));
+
   const sel = el("select", { onchange:e => setOpt("lang", e.target.value) }, [
     el("option", { value:"en" }, "English"),
     el("option", { value:"te" }, "తెలుగు (Telugu)")
   ]);
   sel.value = state.settings.lang;
-  const bgIn = el("input", { type:"color", value:state.settings.bgColor || (state.settings.theme==="dark"?"#0f172a":"#f1f5f9"), oninput:e => setOpt("bgColor", e.target.value, true) });
-  const txtIn = el("input", { type:"color", value:state.settings.textColor || (state.settings.theme==="dark"?"#f8fafc":"#0f172a"), oninput:e => setOpt("textColor", e.target.value, true) });
 
-  const ac = el("div", { class:"card" }, [
-    el("label", null, t("lang")), sel,
-    el("label", null, t("theme")), el("div", { class:"grid2", style:"margin:6px 0 12px;" }, [
-      el("button", { class:"btn " + (state.settings.theme==="dark"?"":"btn-out"), onclick:() => { state.settings.bgColor=""; state.settings.textColor=""; setOpt("theme","dark"); } }, "🌙 " + t("dark")),
-      el("button", { class:"btn " + (state.settings.theme==="light"?"":"btn-out"), onclick:() => { state.settings.bgColor=""; state.settings.textColor=""; setOpt("theme","light"); } }, "☀️ " + t("light"))
-    ]),
-    el("label", null, t("bgCol")), bgIn,
-    el("label", null, t("txtCol")), txtIn,
-    el("label", null, t("bgImg")), el("input", { type:"file", accept:"image/*", onchange:uploadBg })
+  const isDark = state.settings.theme === "dark";
+  const themeToggle = el("div", { style:"display:flex;align-items:center;gap:8px;" }, [
+    el("span", { class:"dash-sub", style:"margin:0;" }, isDark ? "🌙 " + t("dark") : "☀️ " + t("light")),
+    makeToggle(isDark, (nextDark) => {
+      state.settings.bgColor = "";
+      state.settings.textColor = "";
+      setOpt("theme", nextDark ? "dark" : "light");
+    })
   ]);
+
+  const bgIn = el("input", {
+    type:"color",
+    value:state.settings.bgColor || (isDark ? "#0f172a" : "#f1f5f9"),
+    oninput:e => setOpt("bgColor", e.target.value, true)
+  });
+  const txtIn = el("input", {
+    type:"color",
+    value:state.settings.textColor || (isDark ? "#f8fafc" : "#0f172a"),
+    oninput:e => setOpt("textColor", e.target.value, true)
+  });
+
+  const ac = el("div", { class:"card", style:"padding:8px 16px;" }, [
+    el("div", { class:"set-row" }, [el("label", null, t("lang")), sel]),
+    el("div", { class:"set-row" }, [el("label", null, t("theme")), themeToggle]),
+    el("div", { class:"set-row" }, [el("label", null, t("bgCol")), bgIn]),
+    el("div", { class:"set-row" }, [el("label", null, t("txtCol")), txtIn]),
+    el("div", { style:"padding-top:10px;" }, [
+      el("label", null, t("bgImg")),
+      el("input", { type:"file", accept:"image/*", onchange:uploadBg })
+    ])
+  ]);
+
   if (state.settings.bgImage) {
     ac.appendChild(el("label", null, t("bgDim") + ": " + Math.round(state.settings.ov*100) + "%"));
     ac.appendChild(el("input", { type:"range", min:"0", max:"0.9", step:"0.05", value:state.settings.ov, oninput:e => setOpt("ov", +e.target.value, true) }));
     ac.appendChild(el("button", { class:"btn btn-red btn-sm", style:"margin-bottom:10px;width:100%;", onclick:() => setOpt("bgImage", "") }, "🗑️ " + t("remBg")));
   }
-  ac.appendChild(el("button", { class:"btn btn-out btn-sm", style:"width:100%;", onclick:resetTheme }, "↺ " + t("resetCol")));
+  ac.appendChild(el("button", { class:"btn btn-out btn-sm", style:"width:100%;margin-bottom:6px;", onclick:resetTheme }, "↺ " + t("resetCol")));
   m.appendChild(ac);
+
+  const permCard = el("div", { class:"card", style:"padding:8px 16px;" });
+  m.appendChild(permCard);
+
+  checkMediaPerms().then(perms => {
+    permCard.innerHTML = "";
+    const camToggle = makeToggle(perms.cam, async (enable) => {
+      if (!enable) { localStorage.removeItem("sdl_perm_cam"); render(); return; }
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        s.getTracks().forEach(tr => tr.stop());
+        localStorage.setItem("sdl_perm_cam", "1");
+        skyBanner(isTe ? "✅ కెమెరా అనుమతి శాశ్వతంగా ఆన్ చేయబడింది." : "✅ Camera access activated & saved.");
+        render();
+      } catch (e) {
+        skyBanner(isTe ? "⚠️ బ్రౌజర్ సెట్టింగ్స్‌లో కెమెరా అనుమతించండి." : "⚠️ Please allow Camera in browser site settings.");
+      }
+    });
+
+    const micToggle = makeToggle(perms.mic, async (enable) => {
+      if (!enable) { localStorage.removeItem("sdl_perm_mic"); render(); return; }
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        s.getTracks().forEach(tr => tr.stop());
+        localStorage.setItem("sdl_perm_mic", "1");
+        skyBanner(isTe ? "✅ మైక్ అనుమతి శాశ్వతంగా ఆన్ చేయబడింది." : "✅ Microphone access activated & saved.");
+        render();
+      } catch (e) {
+        skyBanner(isTe ? "⚠️ బ్రౌజర్ సెట్టింగ్స్‌లో మైక్ అనుమతించండి." : "⚠️ Please allow Microphone in browser site settings.");
+      }
+    });
+    permCard.appendChild(el("div", { class:"set-row" }, [
+      el("div", null, [
+        el("label", null, isTe ? "📷 కెమెరా అనుమతి" : "📷 Camera Access"),
+        el("div", { class:"dash-sub", style:"margin:2px 0 0;" }, perms.cam ? (isTe ? "యాక్టివ్ — ప్రతిసారీ అడగదు" : "Active — remembers permission") : (isTe ? "ఒక్కసారి ఆన్ చేయండి" : "Tap to activate once"))
+      ]),
+      camToggle
+    ]));
+
+    permCard.appendChild(el("div", { class:"set-row" }, [
+      el("div", null, [
+        el("label", null, isTe ? "🎙️ మైక్ అనుమతి" : "🎙️ Microphone Access"),
+        el("div", { class:"dash-sub", style:"margin:2px 0 0;" }, perms.mic ? (isTe ? "యాక్టివ్ — ప్రతిసారీ అడగదు" : "Active — remembers permission") : (isTe ? "ఒక్కసారి ఆన్ చేయండి" : "Tap to activate once"))
+      ]),
+      micToggle
+    ]));
+  });
+
   m.appendChild(el("div", { class:"card" }, [
     el("label", null, "🌐 Bilingual Name Sync (English ↔ తెలుగు)"),
     el("div", { class:"dash-sub", style:"margin:4px 0 10px;" }, "Convert any older names or notes into both Telugu & English."),
@@ -815,7 +907,6 @@ function confirmDel(fn) {
     ])
   ]);
 }
-
 function openPayModal(memId) {
   const aIn = el("input", { type:"number", placeholder:"0" });
   const nIn = el("input", { type:"text" });
@@ -919,7 +1010,6 @@ async function deleteMember(mid) {
   await saveDrive();
   render();
 }
-
 function openMem(mid, prePhoto, preVil, preDescs) {
   const ex = mid ? state.members.find(x => x.id === mid) : null;
   const fam = ex ? state.families.find(x => x.id === ex.famId) : null;
@@ -1044,8 +1134,6 @@ function openMemWithData(ex, nameVal, vilVal, famVal, phoneVal, photo, descripto
   if (modalInputs[0]) modalInputs[0].dispatchEvent(new Event("input"));
 }
 
-let onScanSelectCb = null;
-
 function openScan(onSelectCb) {
   onScanSelectCb = (typeof onSelectCb === "function") ? onSelectCb : null;
   const vid = el("video", { id:"vid", autoplay:"true", playsinline:"true", muted:"true" });
@@ -1096,7 +1184,6 @@ async function matchFace(url) {
   }
 
   if (hits.length >= 1) {
-    // If opened from Add Items camera button, fill ONLY the matched name and close modal
     if (onScanSelectCb) {
       const cb = onScanSelectCb;
       onScanSelectCb = null;
@@ -1115,6 +1202,7 @@ async function matchFace(url) {
     ]);
   }
 }
+
 function showMatch(mid) {
   const m = state.members.find(x => x.id === mid);
   const txs = state.txs.filter(x => x.memId === m.id).sort((a,b) => new Date(b.ts) - new Date(a.ts));
@@ -1138,6 +1226,7 @@ function showMatch(mid) {
   nodes.push(el("button", { class:"btn btn-out", onclick:closeModal }, t("cancel")));
   showModal(nodes);
 }
+
 function openAddRate() {
   let photo = "";
   const nIn = el("input");
@@ -1286,8 +1375,6 @@ function requireDrive() {
   return true;
 }
 
-let skyTimer = null;
-
 function hideSkyBanner() {
   if (skyTimer) clearTimeout(skyTimer);
   skyTimer = null;
@@ -1306,7 +1393,6 @@ function skyBanner(msg) {
   if (skyTimer) clearTimeout(skyTimer);
   skyTimer = setTimeout(hideSkyBanner, 5000);
 }
-
 
 async function requestClientIdOtp() {
   if (!requireDrive()) return;
@@ -1339,6 +1425,7 @@ async function requestClientIdOtp() {
     document.getElementById("syncBadge").style.display = "none";
   }
 }
+
 async function connectDrive() {
   if (!state.settings.clientId) return;
   await loadDrive();
@@ -1462,6 +1549,15 @@ document.getElementById("navOos").onclick = () => navigate("oos");
 document.getElementById("navHistory").onclick = () => navigate("history");
 document.getElementById("navSettings").onclick = () => navigate("settings");
 document.getElementById("searchInput").oninput = e => { state.q = e.target.value; render(); };
+const sMic = document.getElementById("searchMicBtn");
+if (sMic) {
+  sMic.onclick = () => window.listenSpeech(sMic, (spoken) => {
+    const sIn = document.getElementById("searchInput");
+    sIn.value = spoken;
+    state.q = spoken;
+    render();
+  });
+}
 document.getElementById("modalBg").onclick = e => { if (e.target === document.getElementById("modalBg")) closeModal(); };
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
@@ -1470,8 +1566,7 @@ applyTheme();
 render();
 if (state.settings.clientId) connectDrive();
 </script>
-<script src="face.js?v=18"></script>
-<script src="voice.js?v=18"></script>
+<script src="face.js?v=19"></script>
+<script src="voice.js?v=19"></script>
 </body>
 </html>
-
