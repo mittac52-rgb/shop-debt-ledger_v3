@@ -1274,11 +1274,27 @@ function requireDrive() {
   return true;
 }
 
-function skyBanner(msg) {
-  const b = document.getElementById("skyBar"); b.style.display = "block"; b.innerHTML = "";
-  b.appendChild(el("div", { style:"font-size:.9rem;margin-bottom:8px;" }, msg));
-  b.appendChild(el("button", { class:"btn btn-out btn-sm", onclick:() => b.style.display="none" }, "OK"));
+let skyTimer = null;
+
+function hideSkyBanner() {
+  if (skyTimer) clearTimeout(skyTimer);
+  skyTimer = null;
+  const b = document.getElementById("skyBar");
+  if (b) b.style.display = "none";
 }
+
+function skyBanner(msg) {
+  const b = document.getElementById("skyBar");
+  if (!b) return;
+  b.style.display = "block";
+  b.innerHTML = "";
+  b.appendChild(el("div", { style:"font-size:.9rem;margin-bottom:8px;" }, msg));
+  b.appendChild(el("button", { class:"btn btn-out btn-sm", onclick:hideSkyBanner }, "OK"));
+
+  if (skyTimer) clearTimeout(skyTimer);
+  skyTimer = setTimeout(hideSkyBanner, 5000);
+}
+
 
 async function requestClientIdOtp() {
   if (!requireDrive()) return;
@@ -1442,8 +1458,8 @@ applyTheme();
 render();
 if (state.settings.clientId) connectDrive();
 </script>
-<script src="face.js?v=13"></script>
-<script src="voice.js?v=13"></script>
+<script src="face.js?v=14"></script>
+<script src="voice.js?v=14"></script>
 </body>
 </html>
 
